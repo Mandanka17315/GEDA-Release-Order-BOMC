@@ -1,29 +1,83 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#172554">
 <title>GEDA Release Order - Pendency · Baroda O&amp;M Circle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;550;600;650;700&amp;display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+
+<!-- ======================= app bar ======================= -->
 <header class="top">
-  <div class="logo">GEDA Release Order <span>– Pendency</span> <span class="small" style="color:#b9c8da;font-weight:400">· Baroda O&amp;M Circle</span></div>
+  <button class="hamburger" id="btnMenu" aria-label="Menu" title="Menu">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+  </button>
+  <div class="logo">
+    <span class="brandmark">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.1 12.6a1 1 0 0 0 .8 1.6H11l-1 7.8 8.9-10.6a1 1 0 0 0-.8-1.6H12z"/></svg>
+    </span>
+    <span class="brandtext">
+      <b>GEDA Release Order <span class="small" style="font-weight:450">– Pendency</span></b>
+      <span>Baroda O&amp;M Circle · Madhya Gujarat Vij Company Ltd.</span>
+    </span>
+  </div>
   <div class="filepill">
     <span class="dot" id="fileDot"></span>
     <span class="fname" id="fileName">Connecting…</span>
-    <button class="btn sm ghost" id="btnRefresh" title="Reload data from server">Refresh</button>
+    <button class="btn sm ghost" id="btnRefresh" title="Reload data from server">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+      <span class="lbl">Refresh</span>
+    </button>
     <button class="btn sm" id="btnLogin">Admin login</button>
   </div>
 </header>
-<nav class="tabs" id="tabs">
-  <button data-p="dash" data-admin>Dashboard</button>
-  <button data-p="ro" data-admin>Release Order</button>
-  <button data-p="ht" data-admin>HT Connection</button>
-  <button data-p="pend">Pending Release <span class="badge" id="pendBadge">0</span></button>
-  <button data-p="htp">HT Solar Pendency <span class="badge" id="htBadge">0</span></button>
-  <button data-p="chg">GEDA Charges</button>
-  <button data-p="set" data-admin>Settings</button>
-</nav>
 
-<main>
+<div class="shell">
+  <!-- ======================= sidebar ======================= -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-sec">Workspace</div>
+    <nav class="tabs" id="tabs">
+      <button data-p="dash" data-admin data-tip="Dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        <span class="lbl">Dashboard</span>
+      </button>
+      <button data-p="ro" data-admin data-tip="Release Order">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+        <span class="lbl">Release Order</span>
+      </button>
+      <button data-p="ht" data-admin data-tip="HT Connection">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v5M7 7h10l-1.5 4h-7z"/><path d="M8.5 11 6 22M15.5 11 18 22M9.2 16h5.6"/></svg>
+        <span class="lbl">HT Connection</span>
+      </button>
+      <button data-p="pend" data-tip="Pending Release">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 1.9"/></svg>
+        <span class="lbl">Pending Release</span><span class="badge" id="pendBadge">0</span>
+      </button>
+      <button data-p="htp" data-tip="HT Solar Pendency">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.6"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg>
+        <span class="lbl">HT Solar Pendency</span><span class="badge" id="htBadge">0</span>
+      </button>
+      <button data-p="chg" data-tip="GEDA Charges">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M8 7h8M8 11.5h3M8 15.5h3M15 11.5h1M15 15.5h1"/></svg>
+        <span class="lbl">GEDA Charges</span>
+      </button>
+      <button data-p="set" data-admin data-tip="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
+        <span class="lbl">Settings</span>
+      </button>
+    </nav>
+    <div class="sb-foot">
+      <button class="sb-toggle" id="btnSbToggle" title="Collapse menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        <span class="lbl">Collapse menu</span>
+      </button>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <main>
+   <div class="wrap">
   <!-- ============ NOT CONFIGURED ============ -->
   <div id="setupCard" class="card" style="display:none;max-width:640px;margin:30px auto">
     <h2 style="margin-bottom:6px">Connect to your Supabase project</h2>
@@ -37,19 +91,21 @@
 
   <!-- ============ DASHBOARD ============ -->
   <section class="page" id="p-dash">
+    <div class="page-head"><h1>Dashboard</h1><p>Release orders, meter releases and pendency across the circle.</p></div>
     <div class="tiles" id="tiles"></div>
     <div class="card">
       <h3>Division-wise status</h3>
       <table class="t" id="divTable"></table>
     </div>
     <div class="card">
-      <div class="row" style="margin-bottom:8px"><h3 style="margin:0">Recent updates</h3><span class="spacer"></span><span class="small muted">Entries by field offices and admins</span></div>
+      <div class="row" style="margin-bottom:12px"><h3 style="margin:0">Recent updates</h3><span class="spacer"></span><span class="small muted">Entries by field offices and admins</span></div>
       <div class="tablewrap" style="max-height:360px"><table class="t" id="actTable"></table></div>
     </div>
   </section>
 
   <!-- ============ RELEASE ORDER ============ -->
   <section class="page" id="p-ro">
+    <div class="page-head"><h1 id="roPageTitle">Release Order</h1><p id="roPageSub">Fetch an application, fill in the details and generate the Word release order.</p></div>
     <div class="note info" id="htModeNote" style="display:none"><b>HT Connection</b> – enter the HT solar connection details and click <b>Save</b>. No Release Order is made. Saved entries appear in <b>HT Solar Pendency</b> until the release date is entered.</div>
     <div class="card">
       <div class="row">
@@ -57,7 +113,8 @@
           <input id="roSearch" placeholder="Application No. (last digits are enough), consumer no. or name" autocomplete="off">
           <div class="sugg" id="roSugg" style="display:none"></div>
         </div>
-        <button class="btn" id="btnFetch">Fetch</button>
+        <button class="btn" id="btnFetch">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Fetch</button>
         <button class="btn sec" id="btnClear">Clear</button>
       </div>
       <div id="roMsg"></div>
@@ -65,7 +122,7 @@
 
     <div id="roForm" style="display:none">
       <div class="card">
-        <div class="row" style="margin-bottom:10px">
+        <div class="row" style="margin-bottom:14px">
           <h2 id="roTitle"></h2><span id="roState"></span><span class="spacer"></span>
           <label class="chk">RO type
             <select id="f_rotype" style="width:auto"><option value="new">New installation</option><option value="add">Additional load</option></select>
@@ -118,26 +175,28 @@
           <label class="f">Voltage (V)<select id="f_volt"><option>230</option><option>415</option><option>400</option></select></label>
         </div>
         <input type="hidden" id="f_imake"><input type="hidden" id="f_icap"><input type="hidden" id="f_isr">
-        <table class="t inv" style="margin-top:12px">
+        <table class="t inv" style="margin-top:16px">
           <thead><tr><th style="width:40px" class="num">#</th><th>Inverter make</th><th style="width:150px">Capacity (kW)</th><th style="width:110px" class="c-nos">Nos.</th><th class="c-s">Inverter Sr. No.</th><th style="width:40px"></th></tr></thead>
           <tbody id="invRows"></tbody>
         </table>
-        <div class="row" style="margin-top:8px"><button type="button" class="btn sec sm" id="btnInvAdd">+ Add inverter</button><span class="spacer"></span><span class="small" id="invTot"></span></div>
+        <div class="row" style="margin-top:12px"><button type="button" class="btn sec sm" id="btnInvAdd">+ Add inverter</button><span class="spacer"></span><span class="small" id="invTot"></span></div>
         <div id="panelWarn"></div>
         <datalist id="dlPanel"></datalist><datalist id="dlInv"></datalist>
       </div>
 
       <div class="card">
-        <div class="row" style="margin-bottom:8px">
+        <div class="row" style="margin-bottom:12px">
           <h3 style="margin:0">Charges &amp; receipts</h3><span class="spacer"></span>
           <label class="chk" id="genWrap"><input type="checkbox" id="f_gen"> Add generation meter (policy change)</label>
           <label class="chk">Same receipt date for all <input type="date" id="f_rcptAll" style="width:auto"></label>
         </div>
+        <div class="tablewrap" style="max-height:none">
         <table class="t charges">
           <thead><tr><th style="width:28%">Item</th><th style="width:16%">Amount (Rs.)</th><th style="width:18%">Formula</th><th style="width:20%">M.R. / Receipt No.</th><th>Receipt date</th></tr></thead>
           <tbody id="chgRows"></tbody>
         </table>
-        <div id="chgNote" class="small muted" style="margin-top:6px"></div>
+        </div>
+        <div id="chgNote" class="small muted" style="margin-top:10px"></div>
       </div>
 
       <div class="card">
@@ -152,18 +211,20 @@
         </div>
       </div>
 
-      <div class="card row noprint" style="position:sticky;bottom:0;z-index:5">
+      <div class="card row noprint" style="position:sticky;bottom:12px;z-index:5;box-shadow:var(--sh-lg)">
         <span id="roSaveInfo" class="small muted"></span><span class="spacer"></span>
         <button class="btn sec" id="btnWordOnly">Download RO (Word) only</button>
         <button class="btn sec" id="btnSaveOnly">Save</button>
-        <button class="btn ok" id="btnSaveWord">Save &amp; download RO</button>
+        <button class="btn ok" id="btnSaveWord">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>
+          Save &amp; download RO</button>
       </div>
     </div>
   </section>
 
   <!-- ============ PENDING ============ -->
   <section class="page" id="p-pend">
-    <h2 id="pendHead" style="margin:0 0 10px">Pending Release</h2>
+    <div class="page-head"><h2 id="pendHead" style="font-size:22px;font-weight:650;letter-spacing:-.02em">Pending Release</h2><p>Enter the meter installation date to release a connection, or a reason to keep it pending.</p></div>
     <div class="card">
       <div class="row">
         <label class="f fdiv" style="width:220px">Division<select id="pDiv"></select></label>
@@ -171,7 +232,7 @@
         <label class="f" style="flex:1;min-width:200px">Search<input id="pQ" placeholder="Consumer no., name, village"></label>
         <label class="f" style="width:170px">Show<select id="pAge"><option value="0">All pending</option><option value="30">Pending &gt; 30 days</option></select></label>
       </div>
-      <div class="row" style="margin-top:10px">
+      <div class="row" style="margin-top:14px">
         <label class="f" style="width:260px" id="byWrap">Your name &amp; designation<input id="pBy" placeholder="e.g. R K Patel, DE Bodeli"></label>
         <span class="small muted" id="pCount" style="align-self:end"></span><span class="spacer"></span>
         <button class="btn sec sm" id="btnPendXls" style="align-self:end">Download Pendency Excel</button>
@@ -188,6 +249,7 @@
 
   <!-- ============ CHARGES ============ -->
   <section class="page" id="p-chg">
+    <div class="page-head noprint"><h1>GEDA Charges</h1><p>Estimate of rooftop solar charges for a new installation or an additional load.</p></div>
     <div class="card noprint">
       <div class="row">
         <label class="chk"><input type="radio" name="cType" value="new" checked> New installation</label>
@@ -195,7 +257,7 @@
         <span class="spacer"></span>
         <span id="cFillWrap" class="row"><input id="cApp" placeholder="Fill from Application No." style="width:260px"><button class="btn sec" id="btnCFill">Fill</button></span>
       </div>
-      <div class="grid g4" style="margin-top:12px">
+      <div class="grid g4" style="margin-top:14px">
         <label class="f">Contract load (kW)<input id="cCL" type="number" step="any"></label>
         <label class="f" id="cPVlbl">PV capacity applied (kW)<input id="cPV" type="number" step="any"></label>
         <label class="f" id="cEXwrap">Existing PV capacity (kW)<input id="cEX" type="number" step="any"></label>
@@ -203,26 +265,29 @@
       </div>
     </div>
     <div class="card printme" id="chgOut"></div>
-    <div class="row noprint"><span class="spacer"></span><button class="btn sec" onclick="App.printCharges()">Print estimate</button></div>
+    <div class="row noprint"><span class="spacer"></span><button class="btn sec" onclick="App.printCharges()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>
+      Print estimate</button></div>
   </section>
 
   <!-- ============ SETTINGS ============ -->
   <section class="page" id="p-set">
+    <div class="page-head"><h1>Settings</h1><p>Server data, portal import, Release Order letter, Word templates and charge rates.</p></div>
     <div class="grid g2">
       <div class="card">
         <h3>Data on server</h3>
-        <div class="small muted" style="margin-bottom:10px">Download the full Master as one Excel file with two sheets: <b>LT Connections</b> and <b>HT Connections</b> (all columns, values).</div>
+        <div class="small muted" style="margin-bottom:12px">Download the full Master as one Excel file with two sheets: <b>LT Connections</b> and <b>HT Connections</b> (all columns, values).</div>
         <div class="row"><button class="btn" id="btnFullMaster">Download full Master file</button><button class="btn sec" id="btnHTMaster">Download HT Solar Master file</button></div>
-        <div id="srvInfo" class="small muted" style="margin-top:10px"></div>
+        <div id="srvInfo" class="small muted" style="margin-top:12px"></div>
       </div>
       <div class="card">
         <h3>Update portal data (GEDA FORMAT)</h3>
-        <div class="small muted" style="margin-bottom:10px">Choose the fresh download from the GEDA portal (.xlsx / .xls / .csv). It replaces the portal data on the server; Master is not touched.</div>
+        <div class="small muted" style="margin-bottom:12px">Choose the fresh download from the GEDA portal (.xlsx / .xls / .csv). It replaces the portal data on the server; Master is not touched.</div>
         <div class="row"><label class="btn sec">Choose portal file<input type="file" id="portalFile" accept=".xlsx,.xls,.csv" hidden></label><span id="portalInfo" class="small muted"></span></div>
       </div>
       <div class="card">
         <h3>Import Master File from Excel</h3>
-        <div class="small muted" style="margin-bottom:10px">One-time move of your existing <i>Master File for GEDA Applications.xlsx</i> to the server: Master, GEDA FORMAT and SDN Code sheets. A full Master download (LT Connections + HT Connections sheets) can also be imported back. Rows already on the server with the same Application No. are overwritten by the Excel values.</div>
+        <div class="small muted" style="margin-bottom:12px">One-time move of your existing <i>Master File for GEDA Applications.xlsx</i> to the server: Master, GEDA FORMAT and SDN Code sheets. A full Master download (LT Connections + HT Connections sheets) can also be imported back. Rows already on the server with the same Application No. are overwritten by the Excel values.</div>
         <div class="row"><label class="btn sec">Choose Master File<input type="file" id="masterFile" accept=".xlsx" hidden></label><span id="masterInfo" class="small muted"></span></div>
       </div>
       <div class="card">
@@ -237,11 +302,11 @@
           <label class="f">Word font size (pt)<input id="s_fontSize" type="number" step="0.5"></label>
           <label class="f">Word font<input id="s_font"></label>
         </div>
-        <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn" id="btnSetSave">Save settings</button></div>
+        <div class="row" style="margin-top:14px"><span class="spacer"></span><button class="btn" id="btnSetSave">Save settings</button></div>
       </div>
       <div class="card">
         <h3>Your own Word templates (optional)</h3>
-        <div class="small muted" style="margin-bottom:10px">Without a template the built-in RO format is used. Upload your mail-merge .docx and each «merge field» is filled from the Master column of the same name; placeholders like <code>{installer_name}</code> also work. Templates are kept in this browser only.</div>
+        <div class="small muted" style="margin-bottom:12px">Without a template the built-in RO format is used. Upload your mail-merge .docx and each «merge field» is filled from the Master column of the same name; placeholders like <code>{installer_name}</code> also work. Templates are kept in this browser only.</div>
         <div class="grid" style="gap:10px">
           <div class="row"><b style="width:120px">New</b><span id="tplNew" class="small muted"></span><span class="spacer"></span>
             <label class="btn sec sm">Upload<input type="file" accept=".docx" hidden data-tpl="new"></label>
@@ -250,28 +315,30 @@
             <label class="btn sec sm">Upload<input type="file" accept=".docx" hidden data-tpl="add"></label>
             <button class="btn sec sm" data-tplclear="add">Remove</button></div>
         </div>
-        <details style="margin-top:10px"><summary class="small">Placeholder list</summary><div class="small muted" id="phList" style="margin-top:6px;line-height:1.8"></div></details>
+        <details style="margin-top:12px"><summary class="small">Placeholder list</summary><div class="small muted" id="phList" style="margin-top:8px;line-height:1.8"></div></details>
       </div>
       <div class="card">
         <h3>Charge rates</h3>
-        <div class="small muted" style="margin-bottom:8px">From Rooftop Charges › Estimate Sheet. Saved on the server, so field offices see the same rates.</div>
+        <div class="small muted" style="margin-bottom:10px">From Rooftop Charges › Estimate Sheet. Saved on the server, so field offices see the same rates.</div>
         <div id="rateEdit" class="grid g3"></div>
-        <div class="row" style="margin-top:12px"><button class="link" id="btnRateReset">Reset to default rates</button><span class="spacer"></span><button class="btn" id="btnRateSave">Save rates</button></div>
+        <div class="row" style="margin-top:14px"><button class="link" id="btnRateReset">Reset to default rates</button><span class="spacer"></span><button class="btn" id="btnRateSave">Save rates</button></div>
       </div>
     </div>
   </section>
-</main>
+   </div>
+  </main>
+</div>
 
 <!-- login -->
 <div id="loginBox" class="modal" style="display:none">
-  <div class="card" style="width:min(380px,92vw)">
-    <h2 style="margin-bottom:12px">Admin login</h2>
-    <div class="grid" style="gap:10px">
+  <div class="card" style="width:min(400px,92vw)">
+    <h2 style="margin-bottom:14px">Admin login</h2>
+    <div class="grid" style="gap:12px">
       <label class="f">E-mail<input id="lgEmail" type="email" autocomplete="username"></label>
       <label class="f">Password<input id="lgPass" type="password" autocomplete="current-password"></label>
     </div>
     <div id="lgMsg"></div>
-    <div class="row" style="margin-top:14px"><span class="spacer"></span><button class="btn sec" id="lgCancel">Cancel</button><button class="btn" id="lgGo">Log in</button></div>
+    <div class="row" style="margin-top:16px"><span class="spacer"></span><button class="btn sec" id="lgCancel">Cancel</button><button class="btn" id="lgGo">Log in</button></div>
   </div>
 </div>
 <footer class="credit">Prepared by <b>A H Mandanka</b>, JE Tech-II, Baroda O&amp;M Circle</footer>
@@ -286,4 +353,5 @@
 <script src="js/db.js"></script>
 <script src="js/word.js"></script>
 <script src="js/screens.js"></script>
+<script src="js/ui.js"></script>
 </body></html>
