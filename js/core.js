@@ -58,6 +58,7 @@ const DEFAULT_RATES = {
   ssNew12: 12000, ssNew20: 21000,                  // strengthening, new: 0 up to 6, ≤12, >12
   ssAdd2: 3500, ssAdd6: 6500, ssAdd12: 12000, ssAdd20: 21000, // full slab table used for additions
   ssPerKw: 1100,                                   // per kW above 20 kW
+  ssPct: 25,                                       // strengthening (Fix charge slab) is charged at this % of the slab
   gen1: 1285, gen2: 3498, gen3: 4521,              // generation meter (≤6 / ≤40 / >40 kW total)
   gst: 18
 };
@@ -68,7 +69,7 @@ const RATE_LABELS = {
   conn1: 'Connectivity ≤6 kW', conn2: 'Connectivity 6–100 kW', conn3: 'Connectivity >100 kW',
   ssNew12: 'Strengthening new 6–12 kW', ssNew20: 'Strengthening new >12 kW',
   ssAdd2: 'Strengthening slab ≤2 kW', ssAdd6: 'Strengthening slab 2–6 kW', ssAdd12: 'Strengthening slab 6–12 kW', ssAdd20: 'Strengthening slab >12 kW',
-  ssPerKw: 'Strengthening per kW above 20', gen1: 'Generation meter ≤6 kW', gen2: 'Generation meter 6–40 kW', gen3: 'Generation meter >40 kW', gst: 'GST / liability %'
+  ssPerKw: 'Strengthening per kW above 20', ssPct: 'Strengthening % of Fix charge slab', gen1: 'Generation meter ≤6 kW', gen2: 'Generation meter 6–40 kW', gen3: 'Generation meter >40 kW', gst: 'GST / liability %'
 };
 const DEFAULT_SETTINGS = {
   seName: 'B A GOHIL', seDesig: 'Superintending Engineer', circle: 'Baroda O&M Circle', roPrefix: '',
@@ -86,6 +87,8 @@ function testSlab(x) { return slab3(x, RATES.test1, RATES.test2, RATES.test3, 6,
 function connSlab(x) { return x <= 0 ? 0 : slab3(x, RATES.conn1, RATES.conn2, RATES.conn3, 6, 100); }
 function ssNew(t) { return (t < 6.1 ? 0 : (t < 12.1 ? RATES.ssNew12 : RATES.ssNew20)) + (t > 20 ? (t - 20) * RATES.ssPerKw : 0); }
 function ssFull(t) { return (t < 2.1 ? RATES.ssAdd2 : t < 6.1 ? RATES.ssAdd6 : t < 12.1 ? RATES.ssAdd12 : RATES.ssAdd20) + (t > 20 ? (t - 20) * RATES.ssPerKw : 0); }
+/** System strengthening (the "Fix Charge Slab") is recovered at RATES.ssPct % of the slab amount. */
+function ssPart(gross) { return Math.round(gross * (RATES.ssPct ?? 100) / 100); }
 function genSlab(t) { return t <= 0 ? 0 : (t <= 6 ? RATES.gen1 : (t <= 40 ? RATES.gen2 : RATES.gen3)); }
 const gstOf = v => Math.round(v * RATES.gst / 100);
 
@@ -99,10 +102,12 @@ function calcCharges({ type, cl, pv, ex, gen }) {
     r.smc = cl === 0 ? 0 : smcSlab(pv);
     r.test = cl === 0 ? 0 : testSlab(m);
     r.conn = pv === 0 ? 0 : connSlab(pv);
-    r.ss = Math.round(ssNew(pv));
+    r.ssGross = Math.round(ssNew(pv));
+    r.ss = ssPart(r.ssGross);
     r.gen = 0;
     r.notes.push(`Meter & testing slab on max(contract load, PV) = ${m} kW; SMC slab on PV ${pv} kW.`);
     if (pv < 6.1) r.notes.push('Strengthening charges nil up to 6 kW.');
+    else if (RATES.ssPct !== 100) r.notes.push(`Strengthening = ${RATES.ssPct}% of the Fix charge slab Rs. ${inr(r.ssGross)} = Rs. ${inr(r.ss)}.`);
   } else {
     const t = pv + ex, mo = Math.max(cl, ex), mn = Math.max(cl, t);
     const ch = (o, n) => o === n ? 0 : Math.max(o, n);
@@ -110,10 +115,12 @@ function calcCharges({ type, cl, pv, ex, gen }) {
     r.smc = cl === 0 ? 0 : ch(smcSlab(mo), smcSlab(mn));
     r.test = cl === 0 ? 0 : ch(testSlab(mo), testSlab(mn));
     r.conn = ch(connSlab(ex), connSlab(t));
-    r.ss = t < 6 ? 0 : Math.round(ssFull(t) - ssFull(ex));
+    r.ssGross = t < 6 ? 0 : Math.round(ssFull(t) - ssFull(ex));
+    r.ss = ssPart(r.ssGross);
     r.gen = gen ? genSlab(t) : 0;
     r.notes.push(`Total PV after addition ${+t.toFixed(3)} kW. Meter, SMC, testing and connectivity are charged only when the slab changes.`);
-    r.notes.push(`Strengthening = slab for ${+t.toFixed(3)} kW (Rs. ${inr(Math.round(ssFull(t)))}) − slab for existing ${ex} kW (Rs. ${inr(Math.round(ssFull(ex)))}).`);
+    r.notes.push(`Strengthening = slab for ${+t.toFixed(3)} kW (Rs. ${inr(Math.round(ssFull(t)))}) − slab for existing ${ex} kW (Rs. ${inr(Math.round(ssFull(ex)))}) = Rs. ${inr(r.ssGross)}.`);
+    if (RATES.ssPct !== 100 && r.ssGross) r.notes.push(`Charged at ${RATES.ssPct}% of that = Rs. ${inr(r.ss)}.`);
   }
   r.meterGst = gstOf(r.meter); r.smcGst = gstOf(r.smc); r.testGst = gstOf(r.test);
   r.liability = r.meterGst + r.smcGst + r.testGst;

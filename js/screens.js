@@ -191,7 +191,8 @@ const CHG = [
   { k: 'meter', r: 'meterR', label: 'Bi-directional meter + SMC box', calc: c => c.meterSmc, fx: c => `Meter ${inr(c.meter)} + SMC ${inr(c.smc)}${c.gen ? ' + Gen. meter ' + inr(c.gen) : ''}` },
   { k: 'test', r: 'testR', label: 'Meter testing charges', calc: c => c.test, fx: c => `GST/liability on meter, SMC, testing: Rs. ${inr(c.liability)}` },
   { k: 'conn', r: 'connR', label: 'Connectivity charges', calc: c => c.conn, fx: () => '' },
-  { k: 'ss', r: 'ssR', label: 'System strengthening charges', calc: c => c.ss, fx: () => '' }
+  { k: 'ss', r: 'ssR', label: 'System strengthening charges', calc: c => c.ss,
+    fx: c => RATES.ssPct !== 100 && c.ssGross ? `${RATES.ssPct}% of Fix charge slab Rs. ${inr(c.ssGross)}` : '' }
 ];
 let CUR = null, RO_MODE = 'lt';
 function setRoMode(m) {
@@ -599,7 +600,8 @@ function renderChargesPage() {
     ${type === 'add' && c.gen ? line('Generation meter', c.gen) : ''}
     ${line('Sub-total: meter, SMC, testing', sub1, 'sub')}
     ${line('Connectivity charges', c.conn, 'sub')}
-    ${line('System strengthening charges', c.ss, 'sub')}
+    ${RATES.ssPct !== 100 && c.ssGross ? line(`System strengthening – Fix charge slab`, c.ssGross) : ''}
+    ${line(RATES.ssPct !== 100 && c.ssGross ? `System strengthening charges @ ${RATES.ssPct}% of slab` : 'System strengthening charges', c.ss, 'sub')}
     ${line('Total to be recovered', c.grand, 'total')}
     </tbody></table>
     <div class="small muted" style="margin-top:8px">${c.notes.map(esc).join('<br>')}</div>`;
