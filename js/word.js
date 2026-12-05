@@ -49,7 +49,8 @@ function roData(v, type) {
     conn: isNum(v.conn) ? +v.conn : clean(v.conn) || 0, connR: rc(v.connR), ss: isNum(v.ss) ? +v.ss : clean(v.ss) || 0, ssR: rc(v.ssR),
     policy: clean(v.policy) || SET.policy, general: clean(v.general), eurja: clean(v.eurja), addr: clean(v.addr), village: clean(v.village), taluka: clean(v.taluka),
     installer: clean(v.installer) || clean(gv(g, 'Installer Name')), phase: clean(gv(g, 'Phase of proposed Solar Inverter')),
-    seName: SET.seName, seDesig: SET.seDesig
+    seName: SET.seName, seDesig: SET.seDesig,
+    gedaDate: fmtD(parseDateLoose(gv(g, 'TimeStamp')))   // GEDA registration date = portal "TimeStamp" column
   };
 }
 
@@ -180,12 +181,12 @@ function mergeValues(v, D) {
     meter_smc_charges: D.meter, meter_smc_receipt: D.meterR, testing_charges: D.test, testing_receipt: D.testR, connectivity_charges: D.conn, connectivity_receipt: D.connR,
     ss_charges: D.ss, ss_receipt: D.ssR, cei_approval: D.cei, agreement_date: D.agr, ro_no: D.roNo, ro_date: D.roDate, panel_make: D.pmake, panel_wattage: D.pwatt, modules: D.pnos,
     total_watt: D.ptot, inverter_make: D.imake, inverter_capacity: D.icap, inverter_total_capacity: D.icapTot, inverter_count: D.invN, voltage: D.volt, inverter_sr: D.isr, installer_name: D.installer, address: D.addr, village: D.village,
-    taluka: D.taluka, eurja_no: D.eurja, phase: D.phase, se_name: D.seName, se_designation: D.seDesig, policy: D.policy
+    taluka: D.taluka, eurja_no: D.eurja, phase: D.phase, se_name: D.seName, se_designation: D.seDesig, policy: D.policy, geda_reg_date: D.gedaDate
   };
   for (const [k, val] of Object.entries(ph)) { vals.set('{' + k + '}', val); if (!vals.has(norm(k))) vals.set(norm(k), val); }
   return vals;
 }
-const PH_KEYS = 'application_no registration_no consumer_no consumer_name category tariff contract_load msme sub_division division circle pv_capacity existing_capacity additional_capacity total_capacity settlement meter_smc_charges meter_smc_receipt testing_charges testing_receipt connectivity_charges connectivity_receipt ss_charges ss_receipt cei_approval agreement_date ro_no ro_date panel_make panel_wattage modules total_watt inverter_make inverter_capacity inverter_total_capacity inverter_count voltage inverter_sr installer_name address village taluka eurja_no phase se_name se_designation policy'.split(' ');
+const PH_KEYS = 'application_no registration_no consumer_no consumer_name category tariff contract_load msme sub_division division circle pv_capacity existing_capacity additional_capacity total_capacity settlement meter_smc_charges meter_smc_receipt testing_charges testing_receipt connectivity_charges connectivity_receipt ss_charges ss_receipt cei_approval agreement_date ro_no ro_date panel_make panel_wattage modules total_watt inverter_make inverter_capacity inverter_total_capacity inverter_count voltage inverter_sr installer_name address village taluka eurja_no phase se_name se_designation policy geda_reg_date'.split(' ');
 
 function fmtMerge(val, instr) {
   let s;
@@ -255,12 +256,43 @@ async function buildTemplateDocx(buf, v, D) {
   return { blob, missing: [...missing] };
 }
 
-async function makeRO(v, type) {
+/* ---------- which letter format: old (RE Policy 2025) or new (GERC DRES Regulation 2026) ----------
+   ROs dated on/after SET.dresFrom use the DRES 2026 format; earlier ROs keep the old format,
+   so re-downloading an old RO gives the same letter as before. fmt = 'auto' | 'dres' | 'old'. */
+const DRES_FROM_DEFAULT = '2026-12-05';
+const DRES_TPL = { new: 'templates/RO New - DRES 2026.docx', add: 'templates/RO Additional Load - DRES 2026.docx' };
+function roFormat(v, fmt) {
+  if (fmt === 'dres' || fmt === 'old') return fmt;
+  const rd = parseDateLoose(v && v.roDate) || todaySerial();
+  const from = parseDateLoose(SET.dresFrom || DRES_FROM_DEFAULT);
+  return from && rd >= from ? 'dres' : 'old';
+}
+async function dresTemplate(type) {
+  const own = await KV.get('tpl_' + type + '_dres');
+  if (own && own.buf) return own;
+  const res = await fetch(encodeURI(DRES_TPL[type]), { cache: 'no-cache' });
+  if (!res.ok) throw new Error('DRES 2026 template not found on the site: ' + DRES_TPL[type]);
+  return { name: DRES_TPL[type], buf: await res.arrayBuffer() };
+}
+
+async function makeRO(v, type, fmt = 'auto') {
+  const form = roFormat(v, fmt);
+  if (form === 'dres' && v.__key) {   // the GEDA registration date (TimeStamp) is in the full portal row
+    const g0 = S.geda.get(v.__key);
+    if (g0 && !g0.__full) { try { await DB.getGeda(v.__key); } catch (e) { console.warn(e); } }
+  }
   const D = roData(v, type);
-  const tpl = await KV.get('tpl_' + type);
   let blob, missing = [];
-  if (tpl && tpl.buf) ({ blob, missing } = await buildTemplateDocx(tpl.buf, v, D));
-  else blob = await buildBuiltinDocx(D);
+  if (form === 'dres') {
+    const tpl = await dresTemplate(type);
+    ({ blob, missing } = await buildTemplateDocx(tpl.buf, v, D));
+    if (!D.gedaDate) toast('GEDA registration date (portal TimeStamp) not found – the date after the registration no. is left blank.', 'bad', 9000);
+    if (!D.agr) toast('Agreement date is empty – it is left blank in the letter.', 'bad', 9000);
+  } else {
+    const tpl = await KV.get('tpl_' + type);
+    if (tpl && tpl.buf) ({ blob, missing } = await buildTemplateDocx(tpl.buf, v, D));
+    else blob = await buildBuiltinDocx(D);
+  }
   const tail = String(D.app).match(/(\d+)\s*$/);
   // File name: GEDA Application No-Consumer No-Consumer Name-Sub Division  e.g. 10266042-3472016469-MEMAN YASINBHAI MAJIDBHAI-BODELI.docx
   const sdnShort = String(D.sdn ?? '').replace(/\s*,\s*$/, '').replace(/\s*(O\s*&\s*M)?\s*(S\s*\/\s*D(N|IV)?\.?|SUB[\s-]*DIVISION)?\s*$/i, '').trim().toUpperCase();

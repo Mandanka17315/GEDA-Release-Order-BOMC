@@ -13,6 +13,7 @@ Web app for solar rooftop Release Orders. Data is stored on Supabase. The site i
 |---|---|
 | `index.html`, `app.css`, `js/` | The app |
 | `config.js` | Your Supabase URL and anon key (edit this) |
+| `templates/` | RO Word templates for the DRES Regulation 2026 letter |
 | `lib/` | Supabase, SheetJS and JSZip libraries (kept here so no CDN is needed) |
 | `supabase/schema.sql` | Database tables, security rules and field-office functions |
 
@@ -52,6 +53,14 @@ Log in as admin and open **Settings › Import Master File from Excel**. Choose 
 - **New RO:** Release Order › type the application number › fill in › **Save & download RO**.
 - **Full backup in Excel:** Settings › **Download full Master file**. It has the Master, GEDA FORMAT, Pendency and SDN Code sheets.
 - **Who changed what:** Dashboard › Recent updates. Every field entry is logged with the name entered.
+
+## RO letter format – GERC DRES Regulation 2026
+From the GERC Grid Interactive Distributed Renewable Energy Sources (DRES) Regulation 2026 (Notification No. 11 of 2026, dt. 30.10.2026), new ROs use the revised letter in `templates/`:
+- `RO New - DRES 2026.docx` and `RO Additional Load - DRES 2026.docx`.
+- ROs dated **on or after** the date in Settings › *DRES Regulation 2026 letter for ROs dated on/after* (default 05.12.2026) get the new letter. ROs dated earlier keep the old letter, so re-downloading an old RO gives the same copy as before.
+- In the RO screen, **Letter format** can be set to *DRES Regulation 2026* or *Old – RE Policy 2025* for a single RO.
+- The GEDA registration date comes from the portal **TimeStamp** column (`{geda_reg_date}`); the agreement date is the Agreement date entered in the RO (`{agreement_date}`).
+- To change the wording, edit the .docx in `templates/` and upload it again to GitHub, or upload your own copy in Settings › DRES Regulation 2026 templates (that copy is kept in that browser only).
 
 ## Security notes
 - The field link has no password, as chosen. Field users cannot read or change the tables directly. They can only:

@@ -322,6 +322,7 @@ function fillForm() {
   const rd = rec ? parseDateLoose(v.roDate) : todaySerial();
   $('#f_roDate').value = rd ? isoD(rd) : '';
   $('#f_rotype').value = rec && v.roType ? v.roType : (numOr($('#f_ex').value) > 0 ? 'add' : 'new');
+  $('#f_rofmt').value = 'auto'; fmtHint();
   $('#f_gen').checked = rec ? numOr(v.genMeter) > 0 : false;
   const st = rec ? bidirState(v) : 'pending';
   if (st === 'released') { $('#f_bidirSel').value = 'date'; $('#f_bidirDate').value = isoD(parseDateLoose(v.bidir)); }
@@ -338,6 +339,7 @@ function fillForm() {
   const kv = [];
   const add = (k, val) => { if (val !== '' && val != null) kv.push(`<div><b>${k}</b>${esc(showVal(val))}</div>`); };
   if (g) {
+    add('GEDA registration date (TimeStamp)', fmtD(parseDateLoose(gv(g, 'TimeStamp'))));
     add('Portal status', gv(g, 'Application Status')); add('Installer', gv(g, 'Installer Name')); add('Phase', gv(g, 'Phase of proposed Solar Inverter'));
     add('DisCom estimate (portal)', isNum(gv(g, 'DisCom Estimate Amount')) ? 'Rs. ' + inr(gv(g, 'DisCom Estimate Amount')) : ''); add('Payment made on', gv(g, 'Payment Made on'));
     add('CEI inspection ID / date', [gv(g, 'CEI Inspection Application ID'), showVal(gv(g, 'CEI Inspection Approval Date'))].filter(Boolean).join(' · '));
@@ -443,7 +445,7 @@ async function saveRO(withWord) {
     S.mByKey.set(rec.key, rec); CUR.rec = rec;
     busy(false);
     toast(changed ? `Saved ${esc(rec.v.app)}.` : 'No changes to save.', 'ok');
-    if (withWord && RO_MODE !== 'ht') await makeRO(Object.assign({}, rec.v, v, { __key: CUR.key }), $('#f_rotype').value);
+    if (withWord && RO_MODE !== 'ht') await makeRO(Object.assign({}, rec.v, v, { __key: CUR.key }), $('#f_rotype').value, $('#f_rofmt').value);
     $('#roState').innerHTML = `<span class="pill info">${entered()}</span> ` + statePill(rec.v) + ` <span class="who">Last updated by ${esc(rec.updatedBy)} · ${whenTxt(rec.updatedAt)}</span>`;
     $('#roSaveInfo').textContent = saveInfo(true);
     DB.loadActivity().then(() => isAdmin() && renderDash()).catch(() => { });
@@ -451,7 +453,7 @@ async function saveRO(withWord) {
   } catch (e) { console.error(e); toast('Save failed: ' + esc(e.message), 'bad', 9000); }
   finally { busy(false); }
 }
-async function wordOnly() { if (!CUR || RO_MODE === 'ht') return; try { await makeRO(readForm(), $('#f_rotype').value); } catch (e) { console.error(e); toast('Could not make the Word file: ' + esc(e.message), 'bad'); } }
+async function wordOnly() { if (!CUR || RO_MODE === 'ht') return; try { await makeRO(readForm(), $('#f_rotype').value, $('#f_rofmt').value); } catch (e) { console.error(e); toast('Could not make the Word file: ' + esc(e.message), 'bad'); } }
 function showSugg(list) {
   const el = $('#roSugg');
   if (!list.length) { el.style.display = 'none'; return; }
@@ -618,12 +620,19 @@ async function chargesFill() {
 function printCharges() { $$('section.page').forEach(s => s.classList.remove('printme')); $('#p-chg').classList.add('printme'); window.print(); }
 
 /* ---------- settings & imports ---------- */
-const SETF = ['seName', 'seDesig', 'circle', 'roPrefix', 'policy', 'settlement', 'fontSize', 'font'];
+const SETF = ['seName', 'seDesig', 'circle', 'roPrefix', 'policy', 'settlement', 'fontSize', 'font', 'dresFrom'];
+/** shows which letter format the RO will use (by RO date, unless chosen by hand) */
+function fmtHint() {
+  const el = $('#rofmtHint'); if (!el) return;
+  const f = roFormat({ roDate: $('#f_roDate').value }, $('#f_rofmt').value);
+  el.innerHTML = f === 'dres' ? '<span class="pill info">DRES Regulation 2026 letter</span>' : '<span class="pill">Old letter (RE Policy 2025)</span>';
+}
 function renderSettings() {
   SETF.forEach(k => $('#s_' + k).value = SET[k] ?? '');
   $('#rateEdit').innerHTML = Object.keys(DEFAULT_RATES).map(k => `<label class="f">${esc(RATE_LABELS[k] || k)}<input type="number" step="any" data-rate="${k}" value="${RATES[k]}"></label>`).join('');
   $('#phList').innerHTML = PH_KEYS.map(k => `<code>{${k}}</code>`).join(' ');
   for (const t of ['new', 'add']) KV.get('tpl_' + t).then(x => { $('#tpl' + (t === 'new' ? 'New' : 'Add')).textContent = x ? `${x.name} (uploaded ${x.when})` : 'Built-in format'; });
+  for (const t of ['new', 'add']) KV.get('tpl_' + t + '_dres').then(x => { $('#tpl' + (t === 'new' ? 'New' : 'Add') + 'Dres').textContent = x ? `${x.name} (uploaded ${x.when})` : `Standard DRES 2026 template (${DRES_TPL[t].split('/').pop()})`; });
   if (isAdmin()) $('#srvInfo').textContent = `${S.mRows.length} ROs and ${S.gList.length} portal applications on the server.`;
 }
 async function readWorkbook(file) { return XLSX.read(await file.arrayBuffer(), { type: 'array', cellNF: true, cellText: false }); }
@@ -701,6 +710,7 @@ function init() {
     if (id.startsWith('d_') && e.target.value) for (const c of CHG) if (!$('#d_' + c.k).value && numOr($('#c_' + c.k).value) > 0) $('#d_' + c.k).value = e.target.value;
   });
   $('#chgRows').addEventListener('click', e => { const k = e.target.dataset.use; if (k) { delete CUR.over[k]; updateCalc(); } });
+  $('#f_rofmt').onchange = fmtHint; $('#f_roDate').addEventListener('change', fmtHint);
   $('#btnSaveOnly').onclick = () => saveRO(false); $('#btnSaveWord').onclick = () => saveRO(true); $('#btnWordOnly').onclick = wordOnly;
   // pending
   $('#pDiv').onchange = () => { localStorage.setItem('geda.pDiv', $('#pDiv').value); buildSdnFilter(); renderPend(); };

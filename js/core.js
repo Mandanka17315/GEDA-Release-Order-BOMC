@@ -73,7 +73,8 @@ const RATE_LABELS = {
 };
 const DEFAULT_SETTINGS = {
   seName: 'B A GOHIL', seDesig: 'Superintending Engineer', circle: 'Baroda O&M Circle', roPrefix: '',
-  policy: 'Renewable Energy Policy 2025', settlement: 'As per provisional agreement', fontSize: 11, font: 'Arial'
+  policy: 'Renewable Energy Policy 2025', settlement: 'As per provisional agreement', fontSize: 11, font: 'Arial',
+  dresFrom: '2026-12-05'   // ROs dated on/after this use the GERC DRES Regulation 2026 letter
 };
 let SET = { ...DEFAULT_SETTINGS }, RATES = { ...DEFAULT_RATES };
 try { Object.assign(SET, JSON.parse(localStorage.getItem('geda.settings') || '{}')); } catch (e) { }
