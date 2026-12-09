@@ -591,17 +591,17 @@ function renderChargesPage() {
   const cl = $('#cCL').value, pv = $('#cPV').value;
   if (!isNum(cl) || !isNum(pv)) { $('#chgOut').innerHTML = '<div class="muted">Enter contract load and PV capacity.</div>'; return; }
   const c = calcCharges({ type, cl, pv, ex: $('#cEX').value, gen: $('#cGen').checked });
-  const line = (a, b, cls = '') => `<tr class="${cls}"><td>${a}</td><td class="num">${inr(b)}</td></tr>`;
+  const line = (a, b, cls = '', code = '') => `<tr class="${cls}"><td>${a}</td><td>${code}</td><td class="num">${inr(b)}</td></tr>`;
   const sub1 = c.meter + c.smc + c.test + c.liability + c.gen;
   $('#chgOut').innerHTML = `<div class="row" style="margin-bottom:8px"><h2>Solar rooftop charges – ${type === 'add' ? 'Additional load' : 'New installation'}</h2><span class="spacer"></span><span class="muted small">${fmtD(todaySerial())}</span></div>
     <div class="small muted" style="margin-bottom:10px">Contract load ${c.cl} kW · ${type === 'add' ? `Existing PV ${c.ex} kW + Additional ${c.pv} kW = ${+c.total.toFixed(3)} kW` : `PV capacity ${c.pv} kW`}${$('#cApp').value ? ' · Application ' + esc($('#cApp').value) : ''}</div>
-    <table class="t charges" style="max-width:620px"><thead><tr><th>Item</th><th class="num">Amount (Rs.)</th></tr></thead><tbody>
-    ${line('Bi-directional meter', c.meter)}${line(`GST / liability on meter @ ${RATES.gst}%`, c.meterGst)}
-    ${line('SMC box', c.smc)}${line(`GST / liability on SMC @ ${RATES.gst}%`, c.smcGst)}
-    ${line('Meter testing', c.test)}${line(`GST / liability on testing @ ${RATES.gst}%`, c.testGst)}
+    <table class="t charges" style="max-width:720px"><thead><tr><th>Item</th><th>Group code</th><th class="num">Amount (Rs.)</th></tr></thead><tbody>
+    ${line('Bi-directional meter', c.meter, '', codeOf('meter', c.meter))}${line(`GST / liability on meter @ ${RATES.gst}%`, c.meterGst, '', codeOf('meter', c.meter, true))}
+    ${line('SMC box', c.smc, '', codeOf('smc', c.smc))}${line(`GST / liability on SMC @ ${RATES.gst}%`, c.smcGst, '', codeOf('smc', c.smc, true))}
+    ${line('Meter testing', c.test, '', codeOf('test', c.test))}${line(`GST / liability on testing @ ${RATES.gst}%`, c.testGst, '', codeOf('test', c.test, true))}
     ${type === 'add' && c.gen ? line('Generation meter', c.gen) : ''}
     ${line('Sub-total: meter, SMC, testing', sub1, 'sub')}
-    ${line('Connectivity charges', c.conn, 'sub')}
+    ${line('Connectivity charges', c.conn, 'sub', codeOf('conn', c.conn))}
     ${RATES.ssPct !== 100 && c.ssGross ? line(`System strengthening – Fix charge slab`, c.ssGross) : ''}
     ${line(RATES.ssPct !== 100 && c.ssGross ? `System strengthening charges @ ${RATES.ssPct}% of slab` : 'System strengthening charges', c.ss, 'sub')}
     ${line('Total to be recovered', c.grand, 'total')}

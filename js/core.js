@@ -60,7 +60,15 @@ const DEFAULT_RATES = {
   ssPerKw: 1100,                                   // per kW above 20 kW
   ssPct: 25,                                       // strengthening (Fix charge slab) is charged at this % of the slab
   gen1: 1285, gen2: 3498, gen3: 4521,              // generation meter (≤6 / ≤40 / >40 kW total)
-  gst: 18
+  gst: 18,
+  /* group (item) codes – Rooftop Charges.xlsx › Sheet3. Slab 1 = single phase, 2 = three phase, 3 = CT operated; 0 = no code */
+  c_meter1: 9602000259, c_meter2: 9602000260, c_meter3: 9602000261,
+  c_meterGst1: 9602000274, c_meterGst2: 9602000277, c_meterGst3: 9602000280,
+  c_smc1: 9602000262, c_smc2: 9602000263, c_smc3: 9602000264,
+  c_smcGst1: 9602000275, c_smcGst2: 9602000278, c_smcGst3: 9602000281,
+  c_test1: 9602000265, c_test2: 9602000266, c_test3: 9602000267,
+  c_testGst1: 9602000276, c_testGst2: 9602000279, c_testGst3: 9602000282,
+  c_conn1: 9602000257, c_conn2: 9602000258, c_conn3: 0
 };
 const RATE_LABELS = {
   meter1: 'Bi-dir meter ≤6 kW', meter2: 'Bi-dir meter 6–40 kW', meter3: 'Bi-dir meter >40 kW',
@@ -69,7 +77,14 @@ const RATE_LABELS = {
   conn1: 'Connectivity ≤6 kW', conn2: 'Connectivity 6–100 kW', conn3: 'Connectivity >100 kW',
   ssNew12: 'Strengthening new 6–12 kW', ssNew20: 'Strengthening new >12 kW',
   ssAdd2: 'Strengthening slab ≤2 kW', ssAdd6: 'Strengthening slab 2–6 kW', ssAdd12: 'Strengthening slab 6–12 kW', ssAdd20: 'Strengthening slab >12 kW',
-  ssPerKw: 'Strengthening per kW above 20', ssPct: 'Strengthening % of Fix charge slab', gen1: 'Generation meter ≤6 kW', gen2: 'Generation meter 6–40 kW', gen3: 'Generation meter >40 kW', gst: 'GST / liability %'
+  ssPerKw: 'Strengthening per kW above 20', ssPct: 'Strengthening % of Fix charge slab', gen1: 'Generation meter ≤6 kW', gen2: 'Generation meter 6–40 kW', gen3: 'Generation meter >40 kW', gst: 'GST / liability %',
+  c_meter1: 'Code – Bi-dir meter 1 phase', c_meter2: 'Code – Bi-dir meter 3 phase', c_meter3: 'Code – Bi-dir meter CT operated',
+  c_meterGst1: 'Code – GST on meter 1 phase', c_meterGst2: 'Code – GST on meter 3 phase', c_meterGst3: 'Code – GST on meter CT operated',
+  c_smc1: 'Code – SMC 1 phase', c_smc2: 'Code – SMC 3 phase', c_smc3: 'Code – SMC CT operated',
+  c_smcGst1: 'Code – GST on SMC 1 phase', c_smcGst2: 'Code – GST on SMC 3 phase', c_smcGst3: 'Code – GST on SMC CT operated',
+  c_test1: 'Code – Testing 1 phase', c_test2: 'Code – Testing 3 phase', c_test3: 'Code – Testing CT operated',
+  c_testGst1: 'Code – GST on testing 1 phase', c_testGst2: 'Code – GST on testing 3 phase', c_testGst3: 'Code – GST on testing CT operated',
+  c_conn1: 'Code – Connectivity ≤6 kW', c_conn2: 'Code – Connectivity 6–100 kW', c_conn3: 'Code – Connectivity >100 kW'
 };
 const DEFAULT_SETTINGS = {
   seName: 'B A GOHIL', seDesig: 'Superintending Engineer', circle: 'Baroda O&M Circle', roPrefix: '',
@@ -92,6 +107,12 @@ function ssFull(t) { return (t < 2.1 ? RATES.ssAdd2 : t < 6.1 ? RATES.ssAdd6 : t
 function ssPart(gross) { return Math.round(gross * (RATES.ssPct ?? 100) / 100); }
 function genSlab(t) { return t <= 0 ? 0 : (t <= 6 ? RATES.gen1 : (t <= 40 ? RATES.gen2 : RATES.gen3)); }
 const gstOf = v => Math.round(v * RATES.gst / 100);
+/** group code for a charge: finds which slab (1/2/3) the amount belongs to; gst = code of the GST line of that item */
+function codeOf(item, amount, gst = false) {
+  if (!amount) return '';
+  for (const i of [1, 2, 3]) if (Number(RATES[item + i]) === Number(amount)) { const c = RATES['c_' + item + (gst ? 'Gst' : '') + i]; return c ? String(c) : ''; }
+  return '';
+}
 
 /** type: 'new' | 'add'; cl = contract load; pv = applied (or additional) PV; ex = existing PV; gen = include generation meter */
 function calcCharges({ type, cl, pv, ex, gen }) {
