@@ -223,7 +223,7 @@ function masterSheet(recs, keys, heads, theme = 'lt') {
     const row = keys.map((k, c) => {
       const v = r.v[k];
       if (isD(v)) { dateCells.push([i + 1, c]); return v.d; }
-      if (k === 'app' || /R$/.test(k) || k === 'cei' || k === 'isr' || k === 'eurja' || k === 'icap' || k === 'imake') return v ?? '';
+      if (k === 'app' || /R$/.test(k) || k === 'cei' || k === 'isr' || k === 'eurja' || k === 'icap' || k === 'imake' || k === 'pmake' || ((k === 'pwatt' || k === 'pnos') && /,/.test(String(v ?? '')))) return v ?? '';
       return xnum(v);
     });
     row.push(r.updatedAt ? new Date(r.updatedAt).toLocaleString('en-IN') : '', r.updatedBy || '');

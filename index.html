@@ -172,14 +172,17 @@
       <div class="card">
         <h3>Solar panel &amp; inverter</h3>
         <div class="grid g4">
-          <label class="f">Panel make<input id="f_pmake" class="req" list="dlPanel"></label>
-          <label class="f">Module capacity (Wp)<input id="f_pwatt" type="number" class="req"></label>
-          <label class="f">No. of modules<input id="f_pnos" type="number" class="req"></label>
-          <label class="f">Total watt<input id="f_ptot" readonly></label>
+          <label class="f">Total watt (all panels)<input id="f_ptot" readonly></label>
           <label class="f">Voltage (V)<select id="f_volt"><option>230</option><option>415</option><option>400</option></select></label>
         </div>
+        <input type="hidden" id="f_pmake"><input type="hidden" id="f_pwatt"><input type="hidden" id="f_pnos">
+        <table class="t inv pan" style="margin-top:16px">
+          <thead><tr><th style="width:40px" class="num">#</th><th>Panel make</th><th style="width:170px">Module capacity (Wp)</th><th style="width:140px">No. of modules</th><th style="width:130px" class="num">Watt</th><th style="width:40px"></th></tr></thead>
+          <tbody id="panRows"></tbody>
+        </table>
+        <div class="row" style="margin-top:12px"><button type="button" class="btn sec sm" id="btnPanAdd">+ Add panel</button><span class="spacer"></span><span class="small" id="panTot"></span></div>
         <input type="hidden" id="f_imake"><input type="hidden" id="f_icap"><input type="hidden" id="f_isr">
-        <table class="t inv" style="margin-top:16px">
+        <table class="t inv" id="invTbl" style="margin-top:16px">
           <thead><tr><th style="width:40px" class="num">#</th><th>Inverter make</th><th style="width:150px">Capacity (kW)</th><th style="width:110px" class="c-nos">Nos.</th><th class="c-s">Inverter Sr. No.</th><th style="width:40px"></th></tr></thead>
           <tbody id="invRows"></tbody>
         </table>

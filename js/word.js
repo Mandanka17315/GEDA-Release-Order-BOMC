@@ -120,7 +120,10 @@ function letterBody(D) {
   R(7, 'Connectivity Charges as per GERC order No. 3 of 2015', `**Rs. ${D.conn}** – Paid vide M.R. No. **${D.connR}**`);
   R(8, "Strengthening of DISCOM's System (if any) as per TFR", `**Rs. ${D.ss}** – Paid vide M.R. No. **${D.ssR}**`);
   R(9, 'Chief Electrical Inspector’s / Electrical Inspector’s approval No', `**${D.cei}**`);
-  R(10, 'Details of Solar Panel', [`Make of solar panel: **${D.pmake}**`, `Capacity of solar PV cell Modules: **${D.pwatt} Wp**`, `No. of Modules: **${D.pnos}**`, `Total Watt: **${D.ptot} Watt**`]);
+  const PAN = panelSplit(D.pmake, D.pwatt, D.pnos);
+  R(10, 'Details of Solar Panel', PAN.length > 1
+    ? [...PAN.map((r, i) => `Panel ${i + 1}: Make **${r.m}**, **${r.w} Wp** × **${r.q} Nos.**`), `Total Watt: **${D.ptot} Watt**`]
+    : [`Make of solar panel: **${D.pmake}**`, `Capacity of solar PV cell Modules: **${D.pwatt} Wp**`, `No. of Modules: **${D.pnos}**`, `Total Watt: **${D.ptot} Watt**`]);
   const INV = invSplit(D.imake, D.icapRaw, D.isr);
   R(11, 'Details of Inverter', INV.length > 1
     ? [...INV.map((r, i) => `Inverter ${i + 1}: Make **${r.m}**, Capacity **${fix2(r.c)} KW**${r.n > 1 ? ` × **${r.n} Nos.**` : ''}, Sr. No. **${r.s}**`), `Total capacity: **${D.icapTot} KW** (${invCount(D.icapRaw)} inverters)`, `Voltage: **${D.volt} V**`]

@@ -407,6 +407,7 @@ footer.credit b{color:var(--ink);font-weight:600}
   table.inv td{border:0;padding:0}
   table.inv td.c-n{display:none}
   table.inv td.c-m{grid-column:1/3}
+  table.inv.pan td.c-w{display:none}
   table.inv td.c-s{grid-column:1/3}
 }
 

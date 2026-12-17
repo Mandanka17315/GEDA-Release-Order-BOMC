@@ -210,7 +210,7 @@ function applyRoMode() {
   $('#btnWordOnly').style.display = ht ? 'none' : '';
   $('#btnSaveWord').style.display = ht ? 'none' : '';
   $('#btnSaveOnly').classList.toggle('ok', ht); $('#btnSaveOnly').classList.toggle('sec', !ht);
-  $('table.inv').classList.toggle('ht', ht);
+  $('#invTbl').classList.toggle('ht', ht);
   if (CUR) updateCalc();
 }
 /* ---------- inverters: one or more per application ----------
@@ -238,7 +238,7 @@ function invSplit(make, cap, sr) {
 }
 function renderInv(rows) {
   if (!rows.length) rows = [{ m: '', c: '', n: 1, s: '' }];
-  $('table.inv').classList.toggle('ht', RO_MODE === 'ht');
+  $('#invTbl').classList.toggle('ht', RO_MODE === 'ht');
   $('#invRows').innerHTML = rows.map((r, i) => `<tr><td class="num muted c-n">${i + 1}</td>
     <td class="c-m"><input data-i="m" list="dlInv" placeholder="Make" value="${esc(r.m)}"></td>
     <td><input data-i="c" type="number" step="any" placeholder="kW" value="${esc(r.c)}"></td>
@@ -260,6 +260,39 @@ function syncInv() {
   $('#f_isr').value = ht ? HT_ISR : rows.map(r => r.s).join(', ');
   const t = sumCap($('#f_icap').value), n = invCount($('#f_icap').value);
   $('#invTot').innerHTML = n > 1 ? `<b>${n} inverters</b> · total capacity <b>${t} kW</b>` + (ht ? ` · Sr. No.: <i>${HT_ISR}</i>` : '') : (ht ? `Sr. No.: <i>${HT_ISR}</i>` : '');
+}
+/* ---------- solar panels: one or more makes / module sizes per application ----------
+   Stored in the same Master columns: make "A, B", capacity (Wp) "540, 600", nos. "5, 3"; Total Watt = Σ Wp × nos. */
+const listParts = s => String(showVal(s) ?? '').split(/[+,]/).map(clean).filter(x => x !== '');
+function panelSplit(make, watt, nos) {
+  const ms = String(clean(showVal(make))).split(',').map(clean), ws = listParts(watt), ns = listParts(nos);
+  const n = Math.max(ws.length, ns.length, 1);
+  if (n === 1) return [{ m: clean(showVal(make)), w: ws[0] || '', q: ns[0] || '' }];
+  return Array.from({ length: n }, (_, i) => ({ m: ms.length === n ? ms[i] : (i === 0 || ms.length === 1 ? clean(showVal(make)) : ''), w: ws[i] || '', q: ns[i] || '' }));
+}
+function renderPanel(rows) {
+  if (!rows.length) rows = [{ m: '', w: '', q: '' }];
+  $('#panRows').innerHTML = rows.map((r, i) => `<tr><td class="num muted c-n">${i + 1}</td>
+    <td class="c-m"><input data-p="m" list="dlPanel" placeholder="Make" value="${esc(r.m)}"></td>
+    <td><input data-p="w" type="number" step="any" placeholder="Wp" value="${esc(r.w)}"></td>
+    <td><input data-p="q" type="number" min="1" step="1" placeholder="Nos." value="${esc(r.q)}"></td>
+    <td class="num muted c-w">${numOr(r.w) && numOr(r.q) ? inr(numOr(r.w) * numOr(r.q)) : ''}</td>
+    <td>${rows.length > 1 ? '<button type="button" class="x" title="Remove this panel" data-pandel>×</button>' : ''}</td></tr>`).join('');
+  syncPanel();
+}
+function panelRowsNow() {
+  return $$('#panRows tr').map(tr => ({ m: clean(tr.querySelector('[data-p=m]').value), w: clean(tr.querySelector('[data-p=w]').value), q: clean(tr.querySelector('[data-p=q]').value) }));
+}
+function syncPanel() {
+  const rows = panelRowsNow().filter((r, i, a) => a.length === 1 || r.m || r.w || r.q);
+  const one = rows.length <= 1;
+  $('#f_pmake').value = rows.map(r => r.m).join(', ');
+  $('#f_pwatt').value = one ? (rows[0] ? rows[0].w : '') : rows.map(r => r.w || '0').join(', ');
+  $('#f_pnos').value = one ? (rows[0] ? rows[0].q : '') : rows.map(r => r.q || '0').join(', ');
+  const tot = rows.reduce((a, r) => a + numOr(r.w) * numOr(r.q), 0), nos = rows.reduce((a, r) => a + numOr(r.q), 0);
+  $('#f_ptot').value = tot || '';
+  $$('#panRows tr').forEach(tr => { const w = numOr(tr.querySelector('[data-p=w]').value), q = numOr(tr.querySelector('[data-p=q]').value); tr.querySelector('.c-w').textContent = w && q ? inr(w * q) : ''; });
+  $('#panTot').innerHTML = rows.length > 1 ? `<b>${rows.length} panel types</b> · ${nos} modules · total <b>${inr(tot)} Watt</b>` : '';
 }
 const entered = () => RO_MODE === 'ht' ? 'HT entered' : 'RO entered';
 
@@ -316,6 +349,7 @@ function fillForm() {
     const mv = clean(v.msme); $('#f_msme').value = /^y/i.test(mv) ? 'Yes' : /^n/i.test(mv) ? 'NO' : '-';
   }
   renderInv(invSplit(pick('imake'), pick('icap'), pick('isr')));
+  renderPanel(panelSplit(pick('pmake'), pick('pwatt'), pick('pnos')));
   if (!['230', '415', '400'].includes(String($('#f_volt').value))) { const o = document.createElement('option'); o.textContent = showVal(v.volt) || '230'; $('#f_volt').appendChild(o); $('#f_volt').value = o.textContent; }
   const agr = rec ? parseDateLoose(v.agr) : parseDateLoose(gv(g, 'Agreement Signing Date'));
   $('#f_agr').value = agr ? isoD(agr) : '';
@@ -376,9 +410,7 @@ function updateCalc() {
     : (ht ? '<div class="note warn">HT consumer: the formula follows the LT estimate sheet. Enter the amounts as per the HT estimate.</div>' : '') + esc(c.notes.join(' '));
 }
 function panelCheck() {
-  const w = numOr($('#f_pwatt').value), n = numOr($('#f_pnos').value);
-  $('#f_ptot').value = w && n ? w * n : '';
-  const msgs = [], pv = numOr($('#f_pv').value), ic = sumCap($('#f_icap').value), tot = w * n / 1000;
+  const msgs = [], pv = numOr($('#f_pv').value), ic = sumCap($('#f_icap').value), tot = numOr($('#f_ptot').value) / 1000;
   if (ic && pv && ic > pv) msgs.push(`${capParts($('#f_icap').value).length > 1 ? 'Total inverter' : 'Inverter'} capacity ${ic} kW is more than the applied PV capacity ${pv} kW.`);
   if (tot && pv && tot < pv) msgs.push(`Total module capacity ${tot.toFixed(2)} kWp is less than the PV capacity ${pv} kW.`);
   $('#panelWarn').innerHTML = msgs.map(m => `<div class="note warn">${esc(m)}</div>`).join('');
@@ -406,7 +438,8 @@ function readForm() {
 function validate(v) {
   const miss = [];
   if (!v.name) miss.push('Name of consumer'); if (!v.cons) miss.push('Consumer No.'); if (!isNum(v.pv)) miss.push('PV capacity');
-  if (!v.cei) miss.push('CEI approval'); if (!v.agr) miss.push('Agreement date'); if (!v.pmake) miss.push('Panel make');
+  if (!v.cei) miss.push('CEI approval'); if (!v.agr) miss.push('Agreement date'); const pan = panelRowsNow();
+  pan.forEach((r, i) => { const t = pan.length > 1 ? ` (panel ${i + 1})` : ''; if (!r.m) miss.push('Panel make' + t); if (!isNum(r.w)) miss.push('Module capacity' + t); if (!isNum(r.q)) miss.push('No. of modules' + t); });
   const inv = invRowsNow();
   inv.forEach((r, i) => { const t = inv.length > 1 ? ` (inverter ${i + 1})` : ''; if (!r.m) miss.push('Inverter make' + t); if (!isNum(r.c)) miss.push('Inverter capacity' + t); if (RO_MODE !== 'ht' && !r.s) miss.push('Inverter Sr. No.' + t); }); if (!v.roDate) miss.push(RO_MODE === 'ht' ? 'Entry date' : 'RO date');
   for (const c of CHG) if (v[c.k] > 0 && !$('#r_' + c.k).value.trim()) miss.push(c.label + ' receipt');
@@ -461,7 +494,8 @@ function showSugg(list) {
 }
 function buildDatalists() {
   const cnt = k => { const m = new Map(); for (const r of S.mRows.slice(-800)) { const x = clean(r.v[k]).toUpperCase(); if (x) m.set(x, (m.get(x) || 0) + 1); } return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 60).map(e => e[0]); };
-  $('#dlPanel').innerHTML = cnt('pmake').map(x => `<option value="${esc(x)}">`).join('');
+  const cntL = k => { const m = new Map(); for (const r of S.mRows.slice(-800)) for (const x0 of String(clean(r.v[k])).split(',')) { const x = clean(x0).toUpperCase(); if (x) m.set(x, (m.get(x) || 0) + 1); } return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 60).map(e => e[0]); };
+  $('#dlPanel').innerHTML = cntL('pmake').map(x => `<option value="${esc(x)}">`).join('');
   $('#dlInv').innerHTML = cnt('imake').map(x => `<option value="${esc(x)}">`).join('');
 }
 
@@ -697,9 +731,11 @@ function init() {
     const id = e.target.id;
     if (id.startsWith('c_')) { CUR.over[id.slice(2)] = 'user'; updateCalc(); }
     if (['f_cl', 'f_pv', 'f_ex', 'f_cat', 'f_tariff'].includes(id)) { updateCalc(); panelCheck(); }
-    if (['f_pwatt', 'f_pnos'].includes(id)) panelCheck();
     if (e.target.dataset.i) { syncInv(); panelCheck(); }
+    if (e.target.dataset.p) { syncPanel(); panelCheck(); }
   });
+  $('#btnPanAdd').onclick = () => { const r = panelRowsNow(); r.push({ m: '', w: '', q: '' }); renderPanel(r); const ins = $$('#panRows [data-p=m]'); ins[ins.length - 1].focus(); };
+  $('#panRows').addEventListener('click', e => { if (!e.target.closest('[data-pandel]')) return; const i = $$('#panRows tr').indexOf(e.target.closest('tr')); const r = panelRowsNow(); r.splice(i, 1); renderPanel(r); panelCheck(); });
   $('#btnInvAdd').onclick = () => { const r = invRowsNow(); const last = r[r.length - 1] || {}; r.push({ m: last.m || '', c: '', n: 1, s: '' }); renderInv(r); const ins = $$('#invRows [data-i=c]'); ins[ins.length - 1].focus(); };
   $('#invRows').addEventListener('click', e => { if (!e.target.closest('[data-invdel]')) return; const tr = e.target.closest('tr'), i = $$('#invRows tr').indexOf(tr); const r = invRowsNow(); r.splice(i, 1); renderInv(r); panelCheck(); });
   $('#roForm').addEventListener('change', e => {
