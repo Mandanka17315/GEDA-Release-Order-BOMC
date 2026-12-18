@@ -100,7 +100,10 @@ function bidirState(v) {
   return 'other';
 }
 const roSerial = v => parseDateLoose(v.roDate);
-const isHT = v => /^ht$/i.test(clean(v && v.connType));
+/** HT consumer no.: fewer than 10 digits (LT consumer nos. have 10–11 digits) */
+const htCons = c => { const s = String(showVal(c) ?? '').replace(/\.0+$/, '').replace(/\D/g, ''); return s.length > 0 && s.length < 10; };
+/** HT connection = entered as HT, or consumer no. has fewer than 10 digits */
+const isHT = v => !!v && (/^ht$/i.test(clean(v.connType)) || htCons(v.cons));
 function sdnName(v) { const c = String(v.cons ?? '').replace(/\D/g, ''); if (!c) return clean(v.sdn); const code = String(+(c.length === 10 ? c.slice(0, 2) : c.slice(0, 3))); return S.sdn.get(code) || clean(v.sdn); }
 function portalMeter(rec) {
   if (rec.portal) return rec.portal;
@@ -321,6 +324,9 @@ async function fetchApp() {
     const want = isHT(CUR.rec.v) ? 'ht' : 'lt';
     if (want !== RO_MODE) { RO_MODE = want; applyRoMode(); markTab(want === 'ht' ? 'ht' : 'ro');
       $('#roMsg').innerHTML = `<div class="note info">This application is saved as ${want === 'ht' ? 'an <b>HT connection</b>' : 'an <b>LT Release Order</b>'}, so it opened here.</div>`; }
+  } else if (g && htCons(gedaVal(g, 'cons')) && RO_MODE !== 'ht') {   // new application with an HT consumer no.
+    RO_MODE = 'ht'; applyRoMode(); markTab('ht');
+    $('#roMsg').innerHTML = `<div class="note info">Consumer no. <b>${esc(clean(gedaVal(g, 'cons')))}</b> has fewer than 10 digits, so this is an <b>HT connection</b> and opened here.</div>`;
   }
   fillForm();
   $('#roForm').style.display = '';
@@ -424,13 +430,13 @@ function readForm() {
   v.icheck = capParts(v.icap).length && isNum(v.pv) ? (sumCap(v.icap) <= v.pv ? 'Yes' : 'NO') : '';
   const c = curCalc();
   for (const ch of CHG) {
-    const a = $('#c_' + ch.k).value; v[ch.k] = chgOn(ch.k) && isNum(a) ? +a : 0;
+    const a = $('#c_' + ch.k).value; v[ch.k] = chgOn(ch.k) ? (isNum(a) ? +a : 0) : (CUR.rec && isNum(showVal(CUR.rec.v[ch.k])) ? +showVal(CUR.rec.v[ch.k]) : 0);   // HT form: keep charges already saved on older ROs
     const r = joinReceipt($('#r_' + ch.k).value, $('#d_' + ch.k).value);
-    v[ch.r] = r || (v[ch.k] ? '' : '0');
+    v[ch.r] = !chgOn(ch.k) && CUR.rec && clean(showVal(CUR.rec.v[ch.r])) ? CUR.rec.v[ch.r] : (r || (v[ch.k] ? '' : '0'));
   }
-  v.roType = $('#f_rotype').value; v.genMeter = v.roType === 'add' && $('#f_gen').checked && RO_MODE !== 'ht' ? c.gen : '';
+  v.roType = $('#f_rotype').value; v.genMeter = RO_MODE === 'ht' ? (CUR.rec ? CUR.rec.v.genMeter ?? '' : '') : (v.roType === 'add' && $('#f_gen').checked ? c.gen : '');
   v.agrYes = 'YES';
-  v.connType = RO_MODE === 'ht' ? 'HT' : '';
+  v.connType = RO_MODE === 'ht' || htCons(v.cons) ? 'HT' : '';
   const bs = $('#f_bidirSel').value;
   v.bidir = bs === 'date' ? ($('#f_bidirDate').value ? { d: parseDateLoose($('#f_bidirDate').value) } : 'Pending') : bs === 'other' ? $('#f_bidirText').value.trim() : 'Pending';
   return v;
