@@ -52,6 +52,7 @@ Log in as admin and open **Settings › Import Master File from Excel**. Choose 
 - **New portal download:** Settings › Update portal data.
 - **New RO:** Release Order › type the application number › fill in › **Save & download RO**.
 - **Full backup in Excel:** Settings › **Download full Master file**. It has the Master, GEDA FORMAT, Pendency and SDN Code sheets.
+- **Rename scanned ROs:** Rename Scans › **Open scanned folder** (Chrome or Edge on a PC) › click a PDF to preview › type the GEDA Application No. › press Enter or click the result. The file is renamed in the same folder to `App No_Consumer No_Consumer Name_Sub Division.pdf` (slashes in the App No. become dashes) and the next file opens. If that name already exists, `_2` is added. **Undo last rename** puts the old name back.
 - **Who changed what:** Dashboard › Recent updates. Every field entry is logged with the name entered.
 
 ## RO letter format – GERC DRES Regulation 2026
