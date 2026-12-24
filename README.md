@@ -55,6 +55,10 @@ Log in as admin and open **Settings › Import Master File from Excel**. Choose 
 - **Rename scanned ROs:** Rename Scans › **Open scanned folder** (Chrome or Edge on a PC) › click a PDF to preview › type the GEDA Application No. › press Enter or click the result. The file is renamed in the same folder to `App No_Consumer No_Consumer Name_Sub Division.pdf` (slashes in the App No. become dashes) and the next file opens. If that name already exists, `_2` is added. **Undo last rename** puts the old name back.
 - **Who changed what:** Dashboard › Recent updates. Every field entry is logged with the name entered.
 
+## Database updates
+Run these once in Supabase › **SQL Editor › New query** (paste the whole file, click **Run**):
+- `supabase/2026-12-24 RO entry time-stamp.sql` – adds the **RO entered on** time-stamp to Pending Release. ROs entered from 24.12.2026 get it automatically; ROs entered earlier through the app get it from the activity log; ROs moved in from the old Excel show "–".
+
 ## RO letter format – GERC DRES Regulation 2026
 From the GERC Grid Interactive Distributed Renewable Energy Sources (DRES) Regulation 2026 (Notification No. 11 of 2026, dt. 30.10.2026), new ROs use the revised letter in `templates/`:
 - `RO New - DRES 2026.docx` and `RO Additional Load - DRES 2026.docx`.

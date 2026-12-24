@@ -50,7 +50,7 @@ function fromCell(k, v) {             // DB text -> JS value used by the screens
 function recFromDb(row) {
   const v = {};
   for (const k of ALLKEYS) v[k] = fromCell(k, row[dbCol(k)]);
-  return { key: appKey(row.app_no), v, updatedBy: row.updated_by || '', updatedAt: row.updated_at || '', portal: row.__portal || null };
+  return { key: appKey(row.app_no), v, updatedBy: row.updated_by || '', updatedAt: row.updated_at || '', enteredAt: row.entered_at || '', portal: row.__portal || null };
 }
 function setRows(recs) { S.mRows = recs; S.mByKey = new Map(recs.map(r => [r.key, r])); }
 
@@ -116,7 +116,10 @@ const DB = {
   async insertMaster(v) {
     const row = { updated_by: 'Admin – ' + S.email };
     for (const k of ALLKEYS) if (k in v) row[dbCol(k)] = k === 'sr' ? (isNum(v.sr) ? +v.sr : null) : toCell(k, v[k]);
-    const data = await this.check(await S.sb.from('master').insert(row).select('*'));
+    row.entered_at = new Date().toISOString();   // RO entry time-stamp shown in Pending Release
+    let res = await S.sb.from('master').insert(row).select('*');
+    if (res.error && /entered_at/i.test(res.error.message || '')) { delete row.entered_at; res = await S.sb.from('master').insert(row).select('*'); }   // database not yet updated
+    const data = await this.check(res);
     return recFromDb(data[0]);
   },
   async updateMaster(app_no, vals) {

@@ -110,6 +110,8 @@ function portalMeter(rec) {
   const g = S.geda.get(rec.key); if (!g) return null;
   return { d: parseDateLoose(gv(g, 'Date of Installation of Solar Meter')), status: clean(gv(g, 'Application Status')) };
 }
+/** RO entry time-stamp, e.g. 24.12.2026 06:55 */
+const enteredTxt = t => { const d = new Date(t); if (isNaN(d)) return ''; const p = n => String(n).padStart(2, '0'); return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const whenTxt = t => t ? new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
 
 /* ---------- dashboard ---------- */
@@ -441,23 +443,56 @@ function readForm() {
   v.bidir = bs === 'date' ? ($('#f_bidirDate').value ? { d: parseDateLoose($('#f_bidirDate').value) } : 'Pending') : bs === 'other' ? $('#f_bidirText').value.trim() : 'Pending';
   return v;
 }
+/** every visible field of the RO / HT entry is mandatory; returns the names still empty (validate.ids = their input ids) */
 function validate(v) {
-  const miss = [];
-  if (!v.name) miss.push('Name of consumer'); if (!v.cons) miss.push('Consumer No.'); if (!isNum(v.pv)) miss.push('PV capacity');
-  if (!v.cei) miss.push('CEI approval'); if (!v.agr) miss.push('Agreement date'); const pan = panelRowsNow();
-  pan.forEach((r, i) => { const t = pan.length > 1 ? ` (panel ${i + 1})` : ''; if (!r.m) miss.push('Panel make' + t); if (!isNum(r.w)) miss.push('Module capacity' + t); if (!isNum(r.q)) miss.push('No. of modules' + t); });
-  const inv = invRowsNow();
-  inv.forEach((r, i) => { const t = inv.length > 1 ? ` (inverter ${i + 1})` : ''; if (!r.m) miss.push('Inverter make' + t); if (!isNum(r.c)) miss.push('Inverter capacity' + t); if (RO_MODE !== 'ht' && !r.s) miss.push('Inverter Sr. No.' + t); }); if (!v.roDate) miss.push(RO_MODE === 'ht' ? 'Entry date' : 'RO date');
-  for (const c of CHG) if (v[c.k] > 0 && !$('#r_' + c.k).value.trim()) miss.push(c.label + ' receipt');
+  const miss = [], ids = [], lt = RO_MODE !== 'ht';
+  const need = (ok, name, id) => { if (!ok) { miss.push(name); if (id) ids.push(id); } };
+  const txt = id => clean($('#' + id).value) !== '';
+  need(v.reg, 'GEDA Registration No.', 'f_reg'); need(v.cons, 'Consumer No.', 'f_cons'); need(v.name, 'Name of consumer', 'f_name');
+  need(v.cat, 'Category', 'f_cat'); need(v.tariff, 'Tariff', 'f_tariff'); need(isNum(v.cl), 'Contract load', 'f_cl'); need(v.msme && (v.msme !== '-' || !lt), 'Applied under MSME', 'f_msme');
+  need(isNum(v.pv) && +v.pv > 0, 'PV capacity', 'f_pv');
+  if ($('#f_rotype').value === 'add') need(isNum(v.ex) && +v.ex > 0, 'Existing PV (additional load)', 'f_ex');
+  need(v.div, 'Division', 'f_div'); need(v.sdn, 'Sub-division', 'f_sdn'); need(v.addr, 'Address', 'f_addr'); need(v.taluka, 'Taluka', 'f_taluka');
+  need(v.village, 'City/Village', 'f_village'); need(v.installer, 'Installer name', 'f_installer');
+  need(v.cei, 'CEI approval', 'f_cei'); need(v.agr, 'Agreement date', 'f_agr');
+  if (lt) need(v.roNo, 'Release Order No.', 'f_roNo');
+  need(v.roDate, lt ? 'RO date' : 'Entry date', 'f_roDate');
+  if (lt) { need(v.eurja, 'EURJA SR No.', 'f_eurja'); need(v.policy, 'Solar policy', 'f_policy'); need(v.general, 'Settlement (General)', 'f_general'); }
+  need(txt('f_volt'), 'Voltage', 'f_volt');
+  const pan = panelRowsNow();
+  pan.forEach((r, i) => { const t = pan.length > 1 ? ` (panel ${i + 1})` : '', tr = $$('#panRows tr')[i];
+    if (!r.m) { miss.push('Panel make' + t); tr && tr.querySelector('[data-p=m]').classList.add('miss'); }
+    if (!(isNum(r.w) && +r.w > 0)) { miss.push('Module capacity' + t); tr && tr.querySelector('[data-p=w]').classList.add('miss'); }
+    if (!(isNum(r.q) && +r.q > 0)) { miss.push('No. of modules' + t); tr && tr.querySelector('[data-p=q]').classList.add('miss'); } });
+  const inv = invRowsNow(), invTr = $$('#invRows tr');
+  inv.forEach((r, i) => { const t = inv.length > 1 ? ` (inverter ${i + 1})` : '', tr = invTr[i], mark = k => { const el = tr && tr.querySelector(`[data-i=${k}]`); if (el) el.classList.add('miss'); };
+    if (!r.m) { miss.push('Inverter make' + t); mark('m'); }
+    if (!(isNum(r.c) && +r.c > 0)) { miss.push('Inverter capacity' + t); mark('c'); }
+    if (lt && !r.s) { miss.push('Inverter Sr. No.' + t); mark('s'); } });
+  for (const c of CHG) {
+    if (!chgOn(c.k)) continue;
+    if (!isNum($('#c_' + c.k).value)) { need(false, c.label + ' amount', 'c_' + c.k); continue; }
+    if (v[c.k] > 0) { need(txt('r_' + c.k), c.label + ' receipt no.', 'r_' + c.k); need(txt('d_' + c.k), c.label + ' receipt date', 'd_' + c.k); }
+  }
+  validate.ids = ids;
   return miss;
 }
+validate.ids = [];
 function sameVal(a, b) { const x = showVal(a), y = showVal(b); if (isNum(x) && isNum(y)) return +x === +y; return clean(x) === clean(y); }
 const SAVE_KEYS = ['reg', 'cons', 'name', 'pv', 'ex', 'cl', 'cat', 'div', 'sdn', 'addr', 'taluka', 'village', 'cei', 'agr', 'pmake', 'pwatt', 'pnos', 'ptot', 'imake', 'icap', 'icheck', 'volt', 'isr',
   'meter', 'meterR', 'test', 'testR', 'conn', 'connR', 'ss', 'ssR', 'agrYes', 'roNo', 'roDate', 'bidir', 'eurja', 'general', 'tariff', 'msme', 'policy', 'remark', 'installer', 'roType', 'genMeter'];
 async function saveRO(withWord) {
   if (!CUR) return;
+  $$('#roForm .miss').forEach(el => el.classList.remove('miss'));
   const v = readForm(), miss = validate(v);
-  if (miss.length && !confirm('These are still empty:\n• ' + miss.join('\n• ') + '\n\nSave anyway?')) return;
+  if (miss.length && CUR.rec && confirm(`This RO is already saved, but these fields are empty:\n• ${miss.join('\n• ')}\n\nNew entries cannot be saved like this. Save the changes to this existing RO anyway?`)) { /* older record: allowed */ }
+  else if (miss.length) {   // every field is mandatory for a new entry – nothing is saved until all are filled
+    for (const id of validate.ids) { const el = $('#' + id); if (el) el.classList.add('miss'); }
+    const first = $('#roForm .miss'); if (first) { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); first.focus({ preventScroll: true }); }
+    $('#roMsg').innerHTML = `<div class="note bad"><b>Fill all fields before saving.</b> Still empty: ${miss.map(esc).join(', ')}.</div>`;
+    toast(`${miss.length} field${miss.length === 1 ? ' is' : 's are'} still empty – nothing saved.`, 'bad', 7000);
+    return;
+  }
   busy(true, 'Saving to server…');
   try {
     let rec, changed = 0;
@@ -547,21 +582,34 @@ function renderPend() {
   const dLbl = ht ? 'Entry date' : 'RO date', mLbl = ht ? 'Released on' : 'Meter installed on';
   pendLabels();
   $('#pCount').textContent = `${rows.length} pending ${ht ? 'HT ' : ''}connection${rows.length === 1 ? '' : 's'}`;
-  $('#pendTable').innerHTML = `<thead><tr><th style="width:44px" class="num">#</th><th>Consumer</th><th>Sub-division</th><th class="num">PV kW</th><th>${dLbl}</th><th class="num">Days</th><th style="width:150px">${mLbl}</th><th style="min-width:240px">Reason for pending</th></tr></thead><tbody>` +
+  const eLbl = ht ? 'Entered on' : 'RO entered on', adm = isAdmin() && !ht;
+  $('#pendTable').innerHTML = `<thead><tr><th style="width:44px" class="num">#</th><th>Consumer</th><th>Sub-division</th><th class="num">Contract load kW</th><th class="num">Existing PV kW</th><th class="num">${ht ? 'PV kW' : 'New / additional PV kW'}</th><th>${dLbl}</th><th>${eLbl}</th><th class="num">Days</th><th style="width:150px">${mLbl}</th><th style="min-width:240px">Reason for pending</th></tr></thead><tbody>` +
     (rows.length ? rows.map((r, i) => {
       const v = r.v, rs = roSerial(v), days = rs ? today - rs : '', e = PEND.edits.get(r.key) || {};
       const nm = esc(clean(v.name));
       const nameCell = isAdmin() ? `<a href="#" data-open="${esc(r.key)}" class="cname">${nm}</a>` : `<div class="cname">${nm}</div>`;
       const dayTxt = days !== '' ? (days > 30 ? `<span class="pill bad">${days}</span>` : days > 7 ? `<span class="pill warn">${days}</span>` : days) : '';
       return `<tr data-k="${esc(r.key)}" class="${PEND.edits.has(r.key) ? 'dirty' : ''}"><td class="num muted c-no">${i + 1}</td>
-        <td class="c-cons">${nameCell}<div class="small muted">Cons. No. ${esc(v.cons)} · ${esc(clean(v.village))}</div></td>
+        <td class="c-cons">${nameCell}<div class="small muted">Cons. No. ${esc(v.cons)} · ${esc(clean(v.village))}</div>${adm ? `<button type="button" class="btn sec sm" style="margin-top:6px" data-roword="${esc(r.key)}">Download RO</button>` : ''}</td>
         <td data-l="Sub-division">${esc(sdnName(v))}<div class="small muted">${esc(clean(v.div))}</div></td>
-        <td class="num" data-l="PV kW">${esc(v.pv)}${numOr(v.ex) ? `<span class="small muted"> +${esc(v.ex)}</span>` : ''}</td>
-        <td data-l="${dLbl}">${rs ? fmtD(rs) : ''}</td><td class="num" data-l="Days">${dayTxt}</td>
+        <td class="num" data-l="Contract load kW">${esc(showVal(v.cl))}</td>
+        <td class="num" data-l="Existing PV kW">${numOr(v.ex) ? esc(showVal(v.ex)) : '<span class="muted">–</span>'}</td>
+        <td class="num" data-l="${ht ? 'PV kW' : 'New / additional PV kW'}">${esc(showVal(v.pv))}</td>
+        <td data-l="${dLbl}">${rs ? fmtD(rs) : ''}</td>
+        <td data-l="${eLbl}" class="small">${r.enteredAt ? esc(enteredTxt(r.enteredAt)) : '<span class="muted">–</span>'}</td><td class="num" data-l="Days">${dayTxt}</td>
         <td data-l="${mLbl}" class="c-in"><input type="date" data-f="date" max="${isoD(today)}" value="${esc(e.date ?? '')}"></td>
         <td data-l="Reason for pending" class="c-in"><input data-f="reason" value="${esc(e.reason ?? clean(v.remark))}" placeholder="Reason if not released">${r.updatedBy && clean(v.remark) ? `<div class="who">${esc(r.updatedBy)} · ${whenTxt(r.updatedAt)}</div>` : ''}</td></tr>`;
-    }).join('') : `<tr><td colspan="8" class="empty">No pending ${ht ? 'HT ' : ''}connections for this filter.</td></tr>`) + '</tbody>';
+    }).join('') : `<tr><td colspan="11" class="empty">No pending ${ht ? 'HT ' : ''}connections for this filter.</td></tr>`) + '</tbody>';
   updatePendBar();
+}
+/** admin: download the Word RO of a pending LT connection straight from the list */
+async function pendWord(key, btn) {
+  const rec = S.mByKey.get(key); if (!rec || isHT(rec.v)) return;
+  const type = /^(add|new)$/.test(clean(rec.v.roType)) ? clean(rec.v.roType) : (numOr(rec.v.ex) > 0 ? 'add' : 'new');
+  btn.disabled = true;
+  try { await makeRO(Object.assign({}, rec.v, { __key: key }), type, 'auto'); }
+  catch (e) { console.error(e); toast('Could not make the Word file: ' + esc(e.message), 'bad'); }
+  finally { btn.disabled = false; }
 }
 function pendEdit(key, f, val) {
   const rec = S.mByKey.get(key); const e = PEND.edits.get(key) || {};
@@ -609,12 +657,12 @@ function usePortalDates() {
 }
 function pendencySheet(rows, kind) {
   const today = todaySerial(), ht = kind === 'ht';
-  const H = ['Name of Division', 'GEDA APPLICATION NO', 'Name of Sub Division', 'Consumer No.', 'Name of Consumer', 'PV Capacity', 'Existing PV Capacity (kW)', 'Sanctioned / Contract Load', 'City/Village', ht ? 'Entry Date' : 'Release Order Date', ht ? 'Connection Released' : 'Bi-Directional meter installed', 'EURJA SR NO.', 'TARIFF', 'Reason for Pending', ht ? 'Days Pending' : 'Days since RO'];
+  const H = ['Name of Division', 'GEDA APPLICATION NO', 'Name of Sub Division', 'Consumer No.', 'Name of Consumer', 'PV Capacity', 'Existing PV Capacity (kW)', 'Sanctioned / Contract Load', 'City/Village', ht ? 'Entry Date' : 'Release Order Date', ht ? 'Entered On' : 'RO Entered On', ht ? 'Connection Released' : 'Bi-Directional meter installed', 'EURJA SR NO.', 'TARIFF', 'Reason for Pending', ht ? 'Days Pending' : 'Days since RO'];
   const n = x => xnum(x);
-  const aoa = [H, ...rows.map(r => { const v = r.v, rs = roSerial(v); return [clean(v.div), clean(v.app), sdnName(v), n(v.cons), clean(v.name), n(v.pv), n(v.ex), n(v.cl), clean(v.village), rs ? fmtD(rs) : '', 'Pending', showVal(v.eurja), clean(v.tariff), clean(v.remark), rs ? today - rs : '']; })];
+  const aoa = [H, ...rows.map(r => { const v = r.v, rs = roSerial(v); return [clean(v.div), clean(v.app), sdnName(v), n(v.cons), clean(v.name), n(v.pv), n(v.ex), n(v.cl), clean(v.village), rs ? fmtD(rs) : '', r.enteredAt ? enteredTxt(r.enteredAt) : '', 'Pending', showVal(v.eurja), clean(v.tariff), clean(v.remark), rs ? today - rs : '']; })];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws['!cols'] = [24, 24, 16, 14, 34, 9, 10, 10, 18, 12, 12, 12, 9, 36, 8].map(w => ({ wch: w }));
-  return styleSheet(ws, ht ? 'htpend' : 'pend', { freezeX: 0, wrapCols: [4, 13] });
+  ws['!cols'] = [24, 24, 16, 14, 34, 9, 10, 10, 18, 12, 16, 12, 12, 9, 36, 8].map(w => ({ wch: w }));
+  return styleSheet(ws, ht ? 'htpend' : 'pend', { freezeX: 0, wrapCols: [4, 14] });
 }
 function pendencyExcel() {
   const ht = PEND.kind === 'ht';
@@ -724,6 +772,7 @@ function init() {
   $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) showPage(b.dataset.p); };
   document.addEventListener('click', e => {
     const o = e.target.closest('[data-open]'); if (o && isAdmin()) { e.preventDefault(); openRO(o.dataset.open); return; }
+    const w = e.target.closest('[data-roword]'); if (w && isAdmin()) { e.preventDefault(); pendWord(w.dataset.roword, w); return; }
     const d = e.target.closest('[data-div]'); if (d) { e.preventDefault(); App.go('pend', 0, d.dataset.div); return; }
     if (!e.target.closest('#roSugg') && e.target.id !== 'roSearch') $('#roSugg').style.display = 'none';
   });
@@ -740,6 +789,8 @@ function init() {
     if (e.target.dataset.i) { syncInv(); panelCheck(); }
     if (e.target.dataset.p) { syncPanel(); panelCheck(); }
   });
+  $('#roForm').addEventListener('input', e => e.target.classList && e.target.classList.remove('miss'));
+  $('#roForm').addEventListener('change', e => e.target.classList && e.target.classList.remove('miss'));
   $('#btnPanAdd').onclick = () => { const r = panelRowsNow(); r.push({ m: '', w: '', q: '' }); renderPanel(r); const ins = $$('#panRows [data-p=m]'); ins[ins.length - 1].focus(); };
   $('#panRows').addEventListener('click', e => { if (!e.target.closest('[data-pandel]')) return; const i = $$('#panRows tr').indexOf(e.target.closest('tr')); const r = panelRowsNow(); r.splice(i, 1); renderPanel(r); panelCheck(); });
   $('#btnInvAdd').onclick = () => { const r = invRowsNow(); const last = r[r.length - 1] || {}; r.push({ m: last.m || '', c: '', n: 1, s: '' }); renderInv(r); const ins = $$('#invRows [data-i=c]'); ins[ins.length - 1].focus(); };

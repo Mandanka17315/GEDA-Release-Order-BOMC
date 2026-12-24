@@ -176,6 +176,7 @@ input[readonly]{background:var(--line-2);color:var(--muted);cursor:default}
 input[type=date]{min-height:37px}
 input.override{background:var(--warn-bg);border-color:var(--warn-line);color:#92400e;font-weight:500}
 input.req:placeholder-shown{border-color:#FCA5A5;background:#fffbfb}
+#roForm .miss{border-color:var(--bad)!important;background:var(--bad-bg)!important;box-shadow:0 0 0 3px rgba(220,38,38,.12)}
 select{appearance:none;-webkit-appearance:none;padding-right:34px;cursor:pointer;
   background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 11px center}
