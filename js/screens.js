@@ -520,14 +520,25 @@ async function saveRO(withWord) {
     busy(false);
     toast(changed ? `Saved ${esc(rec.v.app)}.` : 'No changes to save.', 'ok');
     if (withWord && RO_MODE !== 'ht') await makeRO(Object.assign({}, rec.v, v, { __key: CUR.key }), $('#f_rotype').value, $('#f_rofmt').value);
-    $('#roState').innerHTML = `<span class="pill info">${entered()}</span> ` + statePill(rec.v) + ` <span class="who">Last updated by ${esc(rec.updatedBy)} · ${whenTxt(rec.updatedAt)}</span>`;
-    $('#roSaveInfo').textContent = saveInfo(true);
+    closeRO(`<div class="note ok"><b>${esc(rec.v.app)}</b> ${changed ? 'saved' : 'has no changes'}${withWord && RO_MODE !== 'ht' ? ' and Word RO downloaded' : ''} – entry closed.</div>`);
     DB.loadActivity().then(() => isAdmin() && renderDash()).catch(() => { });
     refreshAll();
   } catch (e) { console.error(e); toast('Save failed: ' + esc(e.message), 'bad', 9000); }
   finally { busy(false); }
 }
-async function wordOnly() { if (!CUR || RO_MODE === 'ht') return; try { await makeRO(readForm(), $('#f_rotype').value, $('#f_rofmt').value); } catch (e) { console.error(e); toast('Could not make the Word file: ' + esc(e.message), 'bad'); } }
+/** closes the open entry and goes back to the search box (msg = note shown above the search box) */
+function closeRO(msg = '') {
+  CUR = null; $('#roForm').style.display = 'none'; $('#roSearch').value = ''; $('#roMsg').innerHTML = msg;
+  window.scrollTo({ top: 0, behavior: 'smooth' }); $('#roSearch').focus();
+}
+async function wordOnly() {
+  if (!CUR || RO_MODE === 'ht') return;
+  try {
+    const app = CUR.key, saved = !!CUR.rec;
+    await makeRO(readForm(), $('#f_rotype').value, $('#f_rofmt').value);
+    closeRO(`<div class="note ok">Word RO of <b>${esc(app)}</b> downloaded${saved ? '' : ' (not saved)'} – entry closed.</div>`);
+  } catch (e) { console.error(e); toast('Could not make the Word file: ' + esc(e.message), 'bad'); }
+}
 function showSugg(list) {
   const el = $('#roSugg');
   if (!list.length) { el.style.display = 'none'; return; }
@@ -781,7 +792,7 @@ function init() {
   $('#roSearch').addEventListener('keydown', e => { if (e.key === 'Enter') fetchApp(); if (e.key === 'Escape') $('#roSugg').style.display = 'none'; });
   $('#roSearch').addEventListener('input', () => showSugg(searchApps($('#roSearch').value)));
   $('#roSugg').onclick = e => { const d = e.target.closest('[data-k]'); if (d) { $('#roSearch').value = d.dataset.k; fetchApp(); } };
-  $('#btnClear').onclick = () => { CUR = null; $('#roForm').style.display = 'none'; $('#roSearch').value = ''; $('#roMsg').innerHTML = ''; $('#roSearch').focus(); };
+  $('#btnClear').onclick = () => closeRO();
   $('#roForm').addEventListener('input', e => {
     const id = e.target.id;
     if (id.startsWith('c_')) { CUR.over[id.slice(2)] = 'user'; updateCalc(); }
