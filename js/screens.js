@@ -455,7 +455,7 @@ function validate(v) {
   need(v.div, 'Division', 'f_div'); need(v.sdn, 'Sub-division', 'f_sdn'); need(v.addr, 'Address', 'f_addr'); need(v.taluka, 'Taluka', 'f_taluka');
   need(v.village, 'City/Village', 'f_village'); need(v.installer, 'Installer name', 'f_installer');
   need(v.cei, 'CEI approval', 'f_cei'); need(v.agr, 'Agreement date', 'f_agr');
-  if (lt) need(v.roNo, 'Release Order No.', 'f_roNo');
+  // Release Order No. is optional – the RO is saved and downloaded without it
   need(v.roDate, lt ? 'RO date' : 'Entry date', 'f_roDate');
   if (lt) { need(v.eurja, 'EURJA SR No.', 'f_eurja'); need(v.policy, 'Solar policy', 'f_policy'); need(v.general, 'Settlement (General)', 'f_general'); }
   need(txt('f_volt'), 'Voltage', 'f_volt');
