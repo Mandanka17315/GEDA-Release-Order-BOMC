@@ -11,7 +11,6 @@ function statusLine() {
 }
 function refreshAll() {
   if (S.mode === 'admin') { buildDatalists(); renderDash(); }
-  renderInc();
   buildPendFilters(); renderPend(); updateBadge(); statusLine();
 }
 function isAdmin() { return S.mode === 'admin'; }
@@ -76,14 +75,14 @@ async function reload() {
 }
 
 /* ---------- tabs ---------- */
-const PAGE_SEC = { ht: 'ro', inc: 'ro', htp: 'pend' };   // HT Connection and Incomplete Files reuse the RO form; HT Solar Pendency reuses the pending list
+const PAGE_SEC = { ht: 'ro', htp: 'pend' };   // HT Connection reuses the RO form; HT Solar Pendency reuses the pending list
 function showPage(p) {
   if (!isAdmin() && !['pend', 'htp', 'chg'].includes(p)) p = 'pend';
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
   const sec = PAGE_SEC[p] || p;
   $$('section.page').forEach(s => s.classList.toggle('on', s.id === 'p-' + sec));
   if (p === 'chg') renderChargesPage();
-  if (sec === 'ro') setRoMode(p === 'ht' ? 'ht' : 'lt', p === 'inc');
+  if (sec === 'ro') setRoMode(p === 'ht' ? 'ht' : 'lt');
   if (sec === 'pend') setPendKind(p === 'htp' ? 'ht' : 'lt');
   window.scrollTo(0, 0);
 }
@@ -157,13 +156,12 @@ function renderDash() {
   $('#actTable').innerHTML = `<thead><tr><th>When</th><th>Application</th><th>What</th><th>By</th></tr></thead><tbody>` +
     (act.length ? act.map(a => {
       const d = a.detail || {};
-      const what = INC_ACT[a.action] ? INC_ACT[a.action] + (d.reason ? `: ${esc(d.reason)}` : '') : a.action === 'ht_created' ? 'HT connection added' : a.action === 'released' ? `Released / meter installed ${d.meter_date ? fmtD(parseDateLoose(d.meter_date)) : ''}` : a.action === 'reason' ? `Reason: ${esc(d.reason || '')}` : esc(a.action || '');
+      const what = a.action === 'ht_created' ? 'HT connection added' : a.action === 'released' ? `Released / meter installed ${d.meter_date ? fmtD(parseDateLoose(d.meter_date)) : ''}` : a.action === 'reason' ? `Reason: ${esc(d.reason || '')}` : esc(a.action || '');
       return `<tr><td class="small">${whenTxt(a.at)}</td><td><a href="#" data-open="${esc(appKey(a.app_no))}">${esc(a.app_no)}</a></td><td>${what}</td><td>${esc(a.by_name)}</td></tr>`;
     }).join('') : '<tr><td colspan="4" class="muted">No updates yet.</td></tr>') + '</tbody>';
 }
 function updateBadge() {
   const p = S.mRows.filter(r => bidirState(r.v) === 'pending');
-  $('#incBadge').textContent = S.incRows.length;
   $('#pendBadge').textContent = p.filter(r => !isHT(r.v)).length;
   $('#htBadge').textContent = p.filter(r => isHT(r.v)).length;
 }
@@ -172,10 +170,10 @@ function updateBadge() {
 function findApp(q) {
   q = clean(q); if (!q) return null;
   const k = appKey(q);
-  if (S.mByKey.has(k) || S.incByKey.has(k) || S.geda.has(k)) return k;
+  if (S.mByKey.has(k) || S.geda.has(k)) return k;
   if (/^\d{3,}$/.test(q)) {
     const hits = new Set();
-    for (const r of [...S.mRows, ...S.incRows]) if (r.key.endsWith(q)) hits.add(r.key);
+    for (const r of S.mRows) if (r.key.endsWith(q)) hits.add(r.key);
     for (const [kk] of S.geda) if (kk.endsWith(q)) hits.add(kk);
     if (hits.size === 1) return [...hits][0];
     const exact = [...hits].filter(h => (h.match(/(\d+)$/) || [])[1] === q);
@@ -187,7 +185,6 @@ function searchApps(q, lim = 12) {
   q = clean(q).toUpperCase(); if (q.length < 3) return [];
   const out = [], seen = new Set();
   const push = (key, label) => { if (seen.has(key) || out.length >= lim) return; seen.add(key); out.push({ key, label }); };
-  for (const r of S.incRows) { const s = (r.key + ' ' + r.v.cons + ' ' + r.v.name).toUpperCase(); if (s.includes(q)) push(r.key, `${esc(r.key)} · ${esc(clean(r.v.name))} · ${esc(r.v.cons)} <span class="pill bad">Incomplete file</span>`); }
   for (const r of S.mRows) { const s = (r.key + ' ' + r.v.cons + ' ' + r.v.name).toUpperCase(); if (s.includes(q)) push(r.key, `${esc(r.key)} · ${esc(clean(r.v.name))} · ${esc(r.v.cons)} ${isHT(r.v) ? '<span class="pill warn">HT entered</span>' : '<span class="pill info">RO entered</span>'}`); }
   for (const g of S.gList) { const k = appKey(g.__app); const s = (k + ' ' + gv(g, 'Consumer No.') + ' ' + gName(g)).toUpperCase(); if (s.includes(q)) push(k, `${esc(k)} · ${esc(gName(g))} · ${esc(gv(g, 'Consumer No.'))} <span class="pill">${esc(gv(g, 'Application Status'))}</span>`); }
   return out;
@@ -210,12 +207,10 @@ const CHG = [
   { k: 'ss', r: 'ssR', label: 'System strengthening charges', calc: c => c.ss,
     fx: c => RATES.ssPct !== 100 && c.ssGross ? `${RATES.ssPct}% of Fix charge slab Rs. ${inr(c.ssGross)}` : '' }
 ];
-// INC = the form is open for an incomplete file (Incomplete Files tab): partial entries can be saved, no RO is made
-let CUR = null, RO_MODE = 'lt', INC = false;
-function setRoMode(m, inc = false) {
-  if (inc && INC && CUR) return;   // already on an open incomplete file
-  if ((m !== RO_MODE || inc !== INC) && CUR) { CUR = null; $('#roForm').style.display = 'none'; $('#roSearch').value = ''; $('#roMsg').innerHTML = ''; }
-  RO_MODE = m; INC = inc; applyRoMode();
+let CUR = null, RO_MODE = 'lt';
+function setRoMode(m) {
+  if (m !== RO_MODE && CUR) { CUR = null; $('#roForm').style.display = 'none'; $('#roSearch').value = ''; $('#roMsg').innerHTML = ''; }
+  RO_MODE = m; applyRoMode();
 }
 /** admin corrects the connection type of the open entry (LT <-> HT); it takes effect when the entry is saved */
 function switchConnType(m) {
@@ -223,32 +218,24 @@ function switchConnType(m) {
   const inv = invRowsNow();
   CUR.ctype = m.toUpperCase(); RO_MODE = m;
   if (m === 'lt') for (const c of CHG) if (!HT_CHG.has(c.k)) delete CUR.over[c.k];   // HT kept these at 0; LT uses the formula
-  renderInv(inv); applyRoMode(); if (!INC) markTab(m === 'ht' ? 'ht' : 'ro');
+  renderInv(inv); applyRoMode(); markTab(m === 'ht' ? 'ht' : 'ro');
   $$('#roForm .miss').forEach(el => el.classList.remove('miss'));
   $('#roMsg').innerHTML = `<div class="note info">Changed to <b>${m === 'ht' ? 'HT connection' : 'LT connection (Release Order)'}</b>. ${m === 'lt' ? 'Fill in the meter and testing receipts and the inverter Sr. No., then click' : 'Click'} <b>Save</b> to keep the change.</div>`;
   $('#roSaveInfo').textContent = saveInfo(!!CUR.rec);
 }
 function applyRoMode() {
   const ht = RO_MODE === 'ht';
-  $('#htModeNote').style.display = ht && !INC ? '' : 'none';
+  $('#htModeNote').style.display = ht ? '' : 'none';
   $('#f_ctype').value = RO_MODE;
-  $('#incModeNote').style.display = INC ? '' : 'none';
-  $('#incReasonCard').style.display = INC ? '' : 'none';
-  $('#btnTransfer').style.display = INC ? '' : 'none';
-  $('#relCard').style.display = INC ? 'none' : '';
-  $('#roDateWrap').style.display = INC ? 'none' : '';
-  $('#fmtWrap').style.display = $('#rofmtHint').style.display = INC ? 'none' : '';
-  $('#btnSaveOnly').textContent = INC ? 'Save (partial entry allowed)' : 'Save';
-  $('#roNoWrap').style.display = ht || INC ? 'none' : '';
+  $('#roNoWrap').style.display = ht ? 'none' : '';
   $('#roDateLbl').textContent = ht ? 'Entry date (pendency days count from this)' : 'Release Order date';
-  $('#hAgr').textContent = ht || INC ? 'Agreement & CEI' : 'Agreement, CEI & RO';
+  $('#hAgr').textContent = ht ? 'Agreement & CEI' : 'Agreement, CEI & RO';
   $('#hRel').textContent = ht ? 'Connection release' : 'Meter release';
   $('#bidirLbl').textContent = ht ? 'Release status' : 'Bi-directional meter';
-  $('#btnWordOnly').style.display = ht || INC ? 'none' : '';
-  $('#btnSaveWord').style.display = ht || INC ? 'none' : '';
-  $('#btnSaveOnly').classList.toggle('ok', ht || INC); $('#btnSaveOnly').classList.toggle('sec', !ht && !INC);
+  $('#btnWordOnly').style.display = ht ? 'none' : '';
+  $('#btnSaveWord').style.display = ht ? 'none' : '';
+  $('#btnSaveOnly').classList.toggle('ok', ht); $('#btnSaveOnly').classList.toggle('sec', !ht);
   $('#invTbl').classList.toggle('ht', ht);
-  showIncList();
   if (CUR && $('#c_meter')) updateCalc();   // charge rows exist only after the first entry is opened
 }
 /* ---------- inverters: one or more per application ----------
@@ -332,7 +319,7 @@ function syncPanel() {
   $$('#panRows tr').forEach(tr => { const w = numOr(tr.querySelector('[data-p=w]').value), q = numOr(tr.querySelector('[data-p=q]').value); tr.querySelector('.c-w').textContent = w && q ? inr(w * q) : ''; });
   $('#panTot').innerHTML = rows.length > 1 ? `<b>${rows.length} panel types</b> · ${nos} modules · total <b>${inr(tot)} Watt</b>` : '';
 }
-const entered = () => INC ? 'Incomplete file' : RO_MODE === 'ht' ? 'HT entered' : 'RO entered';
+const entered = () => RO_MODE === 'ht' ? 'HT entered' : 'RO entered';
 
 function splitReceipt(s) {
   s = clean(showVal(s)); if (!s || s === '0' || /^-+$/.test(s)) return ['', ''];
@@ -342,9 +329,8 @@ function splitReceipt(s) {
 }
 function joinReceipt(no, iso) { no = clean(no); if (!no) return ''; if (!iso) return no; const [y, m, d] = iso.split('-'); return `${no} Dt. ${d}.${m}.${y}`; }
 
-function openRO(key) { const r = S.mByKey.get(key); showPage(S.incByKey.has(key) ? 'inc' : r && isHT(r.v) ? 'ht' : 'ro'); $('#roSearch').value = key; fetchApp(); }
-async function fetchApp(opt) {   // opt.xfer = the final transfer of an incomplete file to Release Order / HT Connection
-  const xfer = !!(opt && opt.xfer === true);
+function openRO(key) { const r = S.mByKey.get(key); showPage(r && isHT(r.v) ? 'ht' : 'ro'); $('#roSearch').value = key; fetchApp(); }
+async function fetchApp() {
   $('#roSugg').style.display = 'none';
   const q = $('#roSearch').value, key = findApp(q);
   if (!key) {
@@ -355,20 +341,11 @@ async function fetchApp(opt) {   // opt.xfer = the final transfer of an incomple
   let g = S.geda.get(key) || null;
   if (g && !g.__full) { busy(true, 'Loading portal details…'); try { g = await DB.getGeda(key); } catch (e) { toast('Portal details not loaded: ' + esc(e.message), 'bad'); } finally { busy(false); } }
   try { await DB.freshRow(key); updateBadge(); } catch (e) { toast('Could not check the server for this application: ' + esc(e.message), 'bad'); }   // may have been saved from another tab or computer
-  CUR = { key, rec: S.mByKey.get(key) || null, inc: S.incByKey.get(key) || null, g, over: {} };
-  if (CUR.rec) CUR.inc = null;
+  CUR = { key, rec: S.mByKey.get(key) || null, g, over: {} };
   $('#roMsg').innerHTML = '';
-  const wasInc = INC;
-  if (CUR.rec) INC = false;                 // RO already issued: never opens as an incomplete file
-  else if (CUR.inc) INC = !xfer;            // saved incomplete file: opens in Incomplete Files unless it is being transferred
-  if ((INC || xfer) && !CUR.rec) {
-    RO_MODE = (CUR.inc ? isHT(CUR.inc.v) : g && htCons(gedaVal(g, 'cons'))) ? 'ht' : 'lt'; applyRoMode();
-    markTab(INC ? 'inc' : RO_MODE === 'ht' ? 'ht' : 'ro');
-    if (xfer) $('#roMsg').innerHTML = `<div class="note info"><b>Final check before issue.</b> The ${RO_MODE === 'ht' ? 'entry' : 'RO'} date is set to today. Click <b>Save</b>${RO_MODE === 'ht' ? '' : ' or <b>Save &amp; download RO</b>'} to issue it and move it to pendency. Until then it stays in Incomplete Files.</div>`;
-    else if (CUR.inc && !wasInc) $('#roMsg').innerHTML = `<div class="note info">This application is in <b>Incomplete Files</b>, so it opened here. To issue it, click <b>Transfer to Release Order</b>.</div>`;
-  } else if (CUR.rec) {   // an existing entry opens in its own mode (LT RO or HT connection)
+  if (CUR.rec) {   // an existing entry opens in its own mode (LT RO or HT connection)
     const want = isHT(CUR.rec.v) ? 'ht' : 'lt';
-    if (want !== RO_MODE || wasInc) { RO_MODE = want; applyRoMode(); markTab(want === 'ht' ? 'ht' : 'ro');
+    if (want !== RO_MODE) { RO_MODE = want; applyRoMode(); markTab(want === 'ht' ? 'ht' : 'ro');
       $('#roMsg').innerHTML = `<div class="note info">This application is saved as ${want === 'ht' ? 'an <b>HT connection</b>' : 'an <b>LT Release Order</b>'}, so it opened here.</div>`; }
   } else if (g && htCons(gedaVal(g, 'cons')) && RO_MODE !== 'ht') {   // new application with an HT consumer no.
     RO_MODE = 'ht'; applyRoMode(); markTab('ht');
@@ -387,11 +364,11 @@ function gedaVal(g, k) {
   return gv(g, h);
 }
 function fillForm() {
-  const { g, key } = CUR, rec = CUR.rec || CUR.inc; const v = rec ? rec.v : {};   // CUR.inc = saved incomplete file
+  const { rec, g, key } = CUR; const v = rec ? rec.v : {};
   const pick = k => { const sv = v[k]; if (rec && sv !== '' && sv != null) return sv; const gvv = gedaVal(g, k); return gvv !== '' ? gvv : (sv ?? ''); };
   const app = rec ? clean(v.app) : (g ? g.__app : key);
   $('#roTitle').textContent = app;
-  $('#roState').innerHTML = rec ? `<span class="pill ${INC ? 'bad' : 'info'}">${CUR.inc && !INC ? 'From Incomplete Files' : entered()}</span> ` + (CUR.inc ? '' : statePill(rec.v)) + (rec.updatedBy ? ` <span class="who">Last updated by ${esc(rec.updatedBy)} · ${whenTxt(rec.updatedAt)}</span>` : '') : `<span class="pill warn">${INC ? 'New incomplete file' : RO_MODE === 'ht' ? 'New HT connection' : 'New – no RO yet'}</span>`;
+  $('#roState').innerHTML = rec ? `<span class="pill info">${entered()}</span> ` + statePill(rec.v) + (rec.updatedBy ? ` <span class="who">Last updated by ${esc(rec.updatedBy)} · ${whenTxt(rec.updatedAt)}</span>` : '') : `<span class="pill warn">${RO_MODE === 'ht' ? 'New HT connection' : 'New – no RO yet'}</span>`;
   for (const [k, id] of Object.entries(F)) $('#' + id).value = showVal(pick(k));
   if (!rec) {
     $('#f_msme').value = 'Yes';
@@ -403,24 +380,17 @@ function fillForm() {
   } else {
     const mv = clean(v.msme); $('#f_msme').value = /^y/i.test(mv) ? 'Yes' : /^n/i.test(mv) ? 'NO' : '-';
   }
-  if (CUR.inc) {   // portal may have the CEI approval / agreement by now
-    const ceiId = clean(gv(g, 'CEI Inspection Application ID')), ceiD = parseDateLoose(gv(g, 'CEI Inspection Approval Date'));
-    if (!$('#f_cei').value && ceiId && ceiD) $('#f_cei').value = `${ceiId} Dt. ${fmtD(ceiD)}`;
-  }
-  $('#f_incReason').value = INC ? clean(v.remark) : '';
-  if (CUR.inc && !INC) $('#f_remark').value = '';   // the reason for holding the file is not a pendency reason
-  const nz = x => String(x) === '0' ? '' : x;       // a blank in a multi-row entry is stored as 0
-  renderInv(invSplit(pick('imake'), pick('icap'), pick('isr')).map(r => CUR.inc ? { ...r, c: nz(r.c) } : r));
-  renderPanel(panelSplit(pick('pmake'), pick('pwatt'), pick('pnos')).map(r => CUR.inc ? { ...r, w: nz(r.w), q: nz(r.q) } : r));
+  renderInv(invSplit(pick('imake'), pick('icap'), pick('isr')));
+  renderPanel(panelSplit(pick('pmake'), pick('pwatt'), pick('pnos')));
   if (!['230', '415', '400'].includes(String($('#f_volt').value))) { const o = document.createElement('option'); o.textContent = showVal(v.volt) || '230'; $('#f_volt').appendChild(o); $('#f_volt').value = o.textContent; }
-  const agr = rec && (CUR.rec || v.agr) ? parseDateLoose(v.agr) : parseDateLoose(gv(g, 'Agreement Signing Date'));
+  const agr = rec ? parseDateLoose(v.agr) : parseDateLoose(gv(g, 'Agreement Signing Date'));
   $('#f_agr').value = agr ? isoD(agr) : '';
-  const rd = INC ? null : CUR.rec ? parseDateLoose(v.roDate) : todaySerial();
+  const rd = rec ? parseDateLoose(v.roDate) : todaySerial();
   $('#f_roDate').value = rd ? isoD(rd) : '';
   $('#f_rotype').value = rec && v.roType ? v.roType : (numOr($('#f_ex').value) > 0 ? 'add' : 'new');
   $('#f_rofmt').value = 'auto'; fmtHint();
   $('#f_gen').checked = rec ? numOr(v.genMeter) > 0 : false;
-  const st = CUR.rec ? bidirState(v) : 'pending';
+  const st = rec ? bidirState(v) : 'pending';
   if (st === 'released') { $('#f_bidirSel').value = 'date'; $('#f_bidirDate').value = isoD(parseDateLoose(v.bidir)); }
   else if (st === 'pending' || st === 'blank') { $('#f_bidirSel').value = 'Pending'; $('#f_bidirDate').value = ''; }
   else { $('#f_bidirSel').value = 'other'; $('#f_bidirText').value = clean(v.bidir); }
@@ -444,12 +414,10 @@ function fillForm() {
   } else kv.push('<div class="muted">Not found in portal data – fill the consumer details by hand, or update portal data in Settings.</div>');
   $('#portalKv').innerHTML = kv.join('');
   updateCalc(); panelCheck();
-  $('#roSaveInfo').textContent = saveInfo(!!CUR.rec);
+  $('#roSaveInfo').textContent = saveInfo(!!rec);
   $$('#roForm .miss').forEach(el => el.classList.remove('miss'));
-  if (CUR.inc) markMiss();   // show at once what is still pending
-  showIncList();
 }
-const saveInfo = has => INC ? 'Saved only in Incomplete Files – not in pendency.' : RO_MODE === 'ht' ? (has ? 'Saving updates this HT connection on the server.' : 'Saving adds this HT connection to HT Solar Pendency.') : (has ? 'Saving updates this RO on the server.' : 'Saving adds this RO to the server.');
+const saveInfo = has => RO_MODE === 'ht' ? (has ? 'Saving updates this HT connection on the server.' : 'Saving adds this HT connection to HT Solar Pendency.') : (has ? 'Saving updates this RO on the server.' : 'Saving adds this RO to the server.');
 function statePill(v) { const st = bidirState(v); return st === 'released' ? `<span class="pill ok">${isHT(v) ? 'Released' : 'Meter released'} ${esc(fmtD(parseDateLoose(v.bidir)))}</span>` : st === 'pending' ? '<span class="pill warn">Release pending</span>' : st === 'cancelled' ? `<span class="pill bad">${esc(clean(v.bidir))}</span>` : ''; }
 function bidirUI() { const s = $('#f_bidirSel').value; $('#bidirDateWrap').style.display = s === 'date' ? '' : 'none'; $('#bidirTextWrap').style.display = s === 'other' ? '' : 'none'; }
 function curCalc() { return calcCharges({ type: $('#f_rotype').value, cl: $('#f_cl').value, pv: $('#f_pv').value, ex: $('#f_ex').value, gen: $('#f_gen').checked }); }
@@ -484,7 +452,7 @@ function readForm() {
   const v = { __key: CUR.key };
   for (const [k, id] of Object.entries(F)) { const s = $('#' + id).value.trim(); v[k] = NUMK.has(k) && isNum(s) ? +s : s; }
   for (const [k, id] of Object.entries(DATEF)) { const s = $('#' + id).value; v[k] = s ? { d: parseDateLoose(s) } : ''; }
-  v.app = CUR.rec || CUR.inc ? clean((CUR.rec || CUR.inc).v.app) : (CUR.g ? CUR.g.__app : clean($('#roSearch').value).toUpperCase());
+  v.app = CUR.rec ? clean(CUR.rec.v.app) : (CUR.g ? CUR.g.__app : clean($('#roSearch').value).toUpperCase());
   v.ptot = numOr($('#f_ptot').value) || '';
   v.icheck = capParts(v.icap).length && isNum(v.pv) ? (sumCap(v.icap) <= v.pv ? 'Yes' : 'NO') : '';
   const c = curCalc();
@@ -495,19 +463,9 @@ function readForm() {
   }
   v.roType = $('#f_rotype').value; v.genMeter = RO_MODE === 'ht' ? (CUR.rec ? CUR.rec.v.genMeter ?? '' : '') : (v.roType === 'add' && $('#f_gen').checked ? c.gen : '');
   v.agrYes = 'YES';
-  v.connType = RO_MODE === 'ht' ? 'HT' : !htCons(v.cons) ? '' : CUR.ctype === 'LT' || isLTset((CUR.rec || CUR.inc || {}).v) ? 'LT' : 'HT';
+  v.connType = RO_MODE === 'ht' ? 'HT' : !htCons(v.cons) ? '' : CUR.ctype === 'LT' || isLTset((CUR.rec || {}).v) ? 'LT' : 'HT';
   const bs = $('#f_bidirSel').value;
   v.bidir = bs === 'date' ? ($('#f_bidirDate').value ? { d: parseDateLoose($('#f_bidirDate').value) } : 'Pending') : bs === 'other' ? $('#f_bidirText').value.trim() : 'Pending';
-  if (INC) {
-    v.bidir = INC_MARK; v.roDate = ''; v.roNo = ''; v.remark = clean($('#f_incReason').value);
-    for (const ch of CHG) {
-      if (!chgOn(ch.k)) continue;
-      const no = clean($('#r_' + ch.k).value), d = $('#d_' + ch.k).value;
-      // an unpaid amount that follows the formula is not stored, so it is worked out again when load / PV is filled in later
-      if (!no && numOr($('#c_' + ch.k).value) === ch.calc(c)) v[ch.k] = '';
-      v[ch.r] = no ? joinReceipt(no, d) : d ? 'Dt. ' + fmtD(parseDateLoose(d)) : '';
-    }
-  }
   return v;
 }
 /** every visible field of the RO / HT entry is mandatory; returns the names still empty (validate.ids = their input ids) */
@@ -523,7 +481,7 @@ function validate(v) {
   need(v.village, 'City/Village', 'f_village'); need(v.installer, 'Installer name', 'f_installer');
   need(v.cei, 'CEI approval', 'f_cei'); need(v.agr, 'Agreement date', 'f_agr');
   // Release Order No. is optional – the RO is saved and downloaded without it
-  if (!INC) need(v.roDate, lt ? 'RO date' : 'Entry date', 'f_roDate');
+  need(v.roDate, lt ? 'RO date' : 'Entry date', 'f_roDate');
   if (lt) { need(v.eurja, 'EURJA SR No.', 'f_eurja'); need(v.policy, 'Solar policy', 'f_policy'); need(v.general, 'Settlement (General)', 'f_general'); }
   need(txt('f_volt'), 'Voltage', 'f_volt');
   const pan = panelRowsNow();
@@ -539,7 +497,7 @@ function validate(v) {
   for (const c of CHG) {
     if (!chgOn(c.k)) continue;
     if (!isNum($('#c_' + c.k).value)) { need(false, c.label + ' amount', 'c_' + c.k); continue; }
-    if ((INC ? numOr($('#c_' + c.k).value) : v[c.k]) > 0) { need(txt('r_' + c.k), c.label + ' receipt no.', 'r_' + c.k); need(txt('d_' + c.k), c.label + ' receipt date', 'd_' + c.k); }
+    if (v[c.k] > 0) { need(txt('r_' + c.k), c.label + ' receipt no.', 'r_' + c.k); need(txt('d_' + c.k), c.label + ' receipt date', 'd_' + c.k); }
   }
   validate.ids = ids;
   return miss;
@@ -550,7 +508,6 @@ const SAVE_KEYS = ['reg', 'cons', 'name', 'pv', 'ex', 'cl', 'cat', 'div', 'sdn',
   'meter', 'meterR', 'test', 'testR', 'conn', 'connR', 'ss', 'ssR', 'agrYes', 'roNo', 'roDate', 'bidir', 'eurja', 'general', 'tariff', 'msme', 'policy', 'remark', 'installer', 'roType', 'genMeter'];
 async function saveRO(withWord) {
   if (!CUR) return;
-  if (INC) return saveInc();
   $$('#roForm .miss').forEach(el => el.classList.remove('miss'));
   const v = readForm(), miss = validate(v);
   if (miss.length && CUR.rec && confirm(`This RO is already saved, but these fields are empty:\n• ${miss.join('\n• ')}\n\nNew entries cannot be saved like this. Save the changes to this existing RO anyway?`)) { /* older record: allowed */ }
@@ -579,14 +536,13 @@ async function saveRO(withWord) {
       const nv = { sr: maxSr + 1, app: v.app, status: gedaVal(CUR.g, 'status') };
       for (const k of SAVE_KEYS) nv[k] = v[k];
       if (v.connType) nv.connType = v.connType;
-      rec = CUR.inc ? await DB.updateIncomplete(CUR.inc.v.app, { ...nv, connType: v.connType }, true) : await insertOrRecover(nv); changed = 1;
+      rec = await insertOrRecover(nv); changed = 1;
       if (!rec) return;
-      if (CUR.inc) setIncRows(S.incRows.filter(r => r.key !== rec.key));
-      await DB.log(rec.v.app, isHT(v) ? 'ht_created' : 'ro_created', { ro_date: toCell('roDate', v.roDate), ...(CUR.inc ? { from: 'incomplete' } : {}) });
+      await DB.log(rec.v.app, isHT(v) ? 'ht_created' : 'ro_created', { ro_date: toCell('roDate', v.roDate) });
     }
     const i = S.mRows.findIndex(r => r.key === rec.key);
     if (i >= 0) S.mRows[i] = rec; else S.mRows.push(rec);
-    S.mByKey.set(rec.key, rec); CUR.rec = rec; CUR.inc = null;
+    S.mByKey.set(rec.key, rec); CUR.rec = rec;
     busy(false);
     toast(changed ? `Saved ${esc(rec.v.app)}.` : 'No changes to save.', 'ok');
     if (withWord && RO_MODE !== 'ht') await makeRO(Object.assign({}, rec.v, v, { __key: CUR.key }), $('#f_rotype').value, $('#f_rofmt').value);
@@ -604,7 +560,6 @@ async function insertOrRecover(nv) {
     if (!/duplicate key/i.test(e.message)) throw e;
     const old = await DB.freshRow(CUR.key);
     if (!old) throw new Error('This application no. is already on the server in another form. Click Refresh and search it by consumer no.');
-    if (isIncRow(old)) throw new Error('This application is now in Incomplete Files. Click Fetch to open it there.');
     const KEEP = new Set(['bidir', 'remark']);     // release status and pending reason may have been entered by the field office
     const diff = [...SAVE_KEYS, 'connType'].filter(k => !KEEP.has(k) && toCell(k, nv[k]) !== toCell(k, old.v[k]) && !sameVal(nv[k], old.v[k]));
     if (!diff.length) return old;
@@ -620,7 +575,7 @@ async function insertOrRecover(nv) {
 }
 /** closes the open entry and goes back to the search box (msg = note shown above the search box) */
 function closeRO(msg = '') {
-  CUR = null; $('#roForm').style.display = 'none'; $('#roSearch').value = ''; $('#roMsg').innerHTML = msg; showIncList();
+  CUR = null; $('#roForm').style.display = 'none'; $('#roSearch').value = ''; $('#roMsg').innerHTML = msg;
   window.scrollTo({ top: 0, behavior: 'smooth' }); $('#roSearch').focus();
 }
 async function wordOnly() {
@@ -641,117 +596,6 @@ function buildDatalists() {
   const cntL = k => { const m = new Map(); for (const r of S.mRows.slice(-800)) for (const x0 of String(clean(r.v[k])).split(',')) { const x = clean(x0).toUpperCase(); if (x) m.set(x, (m.get(x) || 0) + 1); } return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 60).map(e => e[0]); };
   $('#dlPanel').innerHTML = cntL('pmake').map(x => `<option value="${esc(x)}">`).join('');
   $('#dlInv').innerHTML = cnt('imake').map(x => `<option value="${esc(x)}">`).join('');
-}
-
-/* ---------- Incomplete files: RO cannot be issued yet ---------- */
-const INC_ACT = { inc_created: 'Added to Incomplete Files', inc_updated: 'Incomplete file updated', inc_removed: 'Removed from Incomplete Files' };
-/** highlights every pending entry of the open form; returns their names */
-function markMiss() {
-  $$('#roForm .miss').forEach(el => el.classList.remove('miss'));
-  const miss = validate(readForm());
-  for (const id of validate.ids) { const el = $('#' + id); if (el) el.classList.add('miss'); }
-  return miss;
-}
-/** the same check as validate(), made on a saved record (for the list and the Excel) */
-function incMissing(v) {
-  const miss = [], lt = !isHT(v), need = (ok, name) => { if (!ok) miss.push(name); }, has = k => clean(showVal(v[k])) !== '';
-  const type = /^add$/.test(clean(v.roType)) ? 'add' : 'new';
-  need(has('reg'), 'GEDA Registration No.'); need(has('cons'), 'Consumer No.'); need(has('name'), 'Name of consumer');
-  need(has('cat'), 'Category'); need(has('tariff'), 'Tariff'); need(isNum(v.cl), 'Contract load'); need(has('msme') && (clean(v.msme) !== '-' || !lt), 'Applied under MSME');
-  need(isNum(v.pv) && +v.pv > 0, 'PV capacity');
-  if (type === 'add') need(isNum(v.ex) && +v.ex > 0, 'Existing PV (additional load)');
-  for (const [k, n] of [['div', 'Division'], ['sdn', 'Sub-division'], ['addr', 'Address'], ['taluka', 'Taluka'], ['village', 'City/Village'], ['installer', 'Installer name'], ['cei', 'CEI approval'], ['agr', 'Agreement date']]) need(has(k), n);
-  if (lt) for (const [k, n] of [['eurja', 'EURJA SR No.'], ['policy', 'Solar policy'], ['general', 'Settlement (General)']]) need(has(k), n);
-  need(has('volt'), 'Voltage');
-  const pan = panelSplit(v.pmake, v.pwatt, v.pnos), pos = x => isNum(x) && +x > 0;
-  pan.forEach((r, i) => { const t = pan.length > 1 ? ` (panel ${i + 1})` : ''; need(r.m, 'Panel make' + t); need(pos(r.w), 'Module capacity' + t); need(pos(r.q), 'No. of modules' + t); });
-  const inv = invSplit(v.imake, v.icap, v.isr);
-  inv.forEach((r, i) => { const t = inv.length > 1 ? ` (inverter ${i + 1})` : ''; need(r.m, 'Inverter make' + t); need(pos(r.c), 'Inverter capacity' + t); if (lt) need(r.s, 'Inverter Sr. No.' + t); });
-  const c = calcCharges({ type, cl: v.cl, pv: v.pv, ex: v.ex, gen: lt && numOr(v.genMeter) > 0 });
-  for (const ch of CHG) {
-    if (!lt && !HT_CHG.has(ch.k)) continue;
-    if ((isNum(v[ch.k]) ? +v[ch.k] : ch.calc(c)) > 0) { const [no, d] = splitReceipt(v[ch.r]); need(no, ch.label + ' receipt no.'); need(d, ch.label + ' receipt date'); }
-  }
-  return miss;
-}
-const incDays = r => { const d = new Date(r.createdAt); return isNaN(d) ? '' : Math.max(0, todaySerial() - serialOf(d.getFullYear(), d.getMonth() + 1, d.getDate())); };
-function showIncList() { $('#incList').style.display = INC && !CUR ? '' : 'none'; }
-function renderInc() {
-  const rows = [...S.incRows].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
-  $('#incCount').textContent = `${rows.length} incomplete file${rows.length === 1 ? '' : 's'} – not counted in pendency`;
-  $('#incTable').innerHTML = `<thead><tr><th class="num" style="width:44px">#</th><th style="min-width:210px">Consumer</th><th>Sub-division</th><th class="num">PV kW</th><th>Added on</th><th class="num">Days</th><th style="min-width:260px">Pending entries</th><th style="min-width:180px">Reason RO not issued</th><th style="width:150px"></th></tr></thead><tbody>` +
-    (rows.length ? rows.map((r, i) => {
-      const v = r.v, m = incMissing(v), k = esc(r.key);
-      return `<tr><td class="num muted">${i + 1}</td>
-        <td><a href="#" data-open="${k}" class="cname">${esc(clean(v.name) || '(name not filled)')}</a><div class="small muted">${esc(clean(v.app))}${isHT(v) ? ' <span class="pill warn">HT</span>' : ''}</div><div class="small muted">Cons. No. ${esc(showVal(v.cons)) || '–'} · ${esc(clean(v.village))}</div></td>
-        <td>${esc(sdnName(v))}<div class="small muted">${esc(clean(v.div))}</div></td><td class="num">${esc(showVal(v.pv))}</td>
-        <td class="small">${esc(enteredTxt(r.createdAt))}</td><td class="num">${incDays(r)}</td>
-        <td>${m.length ? `<b class="inc-n">${m.length} pending</b><div class="inc-miss">${m.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : '<span class="pill ok">All entries filled</span>'}</td>
-        <td>${esc(clean(v.remark)) || '<span class="muted">–</span>'}</td>
-        <td><div class="inc-act"><button type="button" class="btn sec sm" data-open="${k}">Open</button><button type="button" class="btn ok sm" data-incxfer="${k}">Transfer</button><button type="button" class="link" data-incdel="${k}">Remove</button></div></td></tr>`;
-    }).join('') : '<tr><td colspan="9" class="empty">No incomplete files. Search an application above to add one.</td></tr>') + '</tbody>';
-}
-const incMissNote = m => m.length ? `<div class="note warn"><b>Saved in Incomplete Files. ${m.length} entr${m.length === 1 ? 'y is' : 'ies are'} still pending</b> (marked in red below): ${m.map(esc).join(', ')}</div>`
-  : '<div class="note ok"><b>Saved in Incomplete Files. All entries are filled.</b> When every issue is cleared, click <b>Transfer to Release Order</b>.</div>';
-/** saves the open incomplete file, complete or not; the form stays open with the pending entries highlighted */
-async function saveInc() {
-  if (!CUR || !INC) return false;
-  renderPanel(panelRowsNow().filter(r => r.m || r.w || r.q)); renderInv(invRowsNow().filter(r => r.m || r.c || r.s));   // blank extra rows are not saved
-  const v = readForm(), miss = markMiss();
-  busy(true, 'Saving to server…');
-  try {
-    const nv = {}; for (const k of SAVE_KEYS) nv[k] = v[k];
-    nv.connType = v.connType;
-    const old = CUR.inc;
-    let rec;
-    if (old) rec = await DB.updateIncomplete(old.v.app, nv);
-    else {
-      try { rec = await DB.insertMaster({ ...nv, app: v.app, status: gedaVal(CUR.g, 'status') }); }
-      catch (e) { throw /duplicate/i.test(e.message) ? new Error('This application is already on the server. Click Refresh and open it again.') : e; }
-    }
-    CUR.inc = rec; setIncRows([...S.incRows.filter(r => r.key !== rec.key), rec]);
-    $('#roMsg').innerHTML = incMissNote(miss);
-    $('#roState').innerHTML = '<span class="pill bad">Incomplete file</span>';
-    $('#roSaveInfo').textContent = miss.length ? `Saved. ${miss.length} pending.` : 'Saved. All entries filled.';
-    toast(miss.length ? `Saved. ${miss.length} entr${miss.length === 1 ? 'y' : 'ies'} still pending.` : 'Saved. All entries filled.', miss.length ? '' : 'ok');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    renderInc(); updateBadge();
-    DB.log(rec.v.app, old ? 'inc_updated' : 'inc_created', { reason: v.remark, pending: miss.length }).then(() => DB.loadActivity()).then(() => isAdmin() && renderDash()).catch(() => { });
-    return true;
-  } catch (e) { console.error(e); toast('Save failed: ' + esc(e.message), 'bad', 9000); return false; }
-  finally { busy(false); }
-}
-/** final decision: opens the file in Release Order / HT Connection. It is issued only when saved there. */
-async function transferInc(key) {
-  const rec = S.incByKey.get(key); if (!rec) return;
-  const m = incMissing(rec.v), why = clean(rec.v.remark), to = isHT(rec.v) ? 'HT Connection' : 'Release Order';
-  if (m.length) {
-    if (!(INC && CUR && CUR.key === key)) { showPage('inc'); CUR = null; $('#roSearch').value = key; await fetchApp(); }
-    markMiss();
-    $('#roMsg').innerHTML = `<div class="note bad"><b>Cannot transfer yet.</b> Still pending: ${m.map(esc).join(', ')}.</div>`;
-    toast(`${m.length} entr${m.length === 1 ? 'y' : 'ies'} still pending – not transferred.`, 'bad', 7000); window.scrollTo(0, 0); return;
-  }
-  if (!confirm(`Transfer ${rec.v.app} to ${to}?\n${why ? `\nReason noted: ${why}\nHas this been cleared?\n` : ''}\nIt opens in ${to} for a final check and is issued when you save it there.`)) return;
-  CUR = null; showPage(isHT(rec.v) ? 'ht' : 'ro'); $('#roSearch').value = key; await fetchApp({ xfer: true });
-}
-async function removeInc(key) {
-  const rec = S.incByKey.get(key); if (!rec) return;
-  if (!confirm(`Remove ${rec.v.app} (${clean(rec.v.name)}) from Incomplete Files?\n\nThe entries made for it are deleted and cannot be brought back.`)) return;
-  busy(true, 'Removing…');
-  try {
-    await DB.deleteIncomplete(rec.v.app); setIncRows(S.incRows.filter(r => r.key !== key)); renderInc(); updateBadge();
-    toast(`${esc(rec.v.app)} removed from Incomplete Files.`, 'ok');
-    DB.log(rec.v.app, 'inc_removed', { reason: clean(rec.v.remark) }).then(() => DB.loadActivity()).then(() => isAdmin() && renderDash()).catch(() => { });
-  } catch (e) { toast('Not removed: ' + esc(e.message), 'bad', 9000); }
-  finally { busy(false); }
-}
-function incExcel() {
-  if (!S.incRows.length) return toast('No incomplete files.', 'bad');
-  const H = ['Sr. No.', 'GEDA APPLICATION NO', 'Name of Division', 'Name of Sub Division', 'Consumer No.', 'Name of Consumer', 'PV Capacity', 'Existing PV Capacity (kW)', 'Sanctioned / Contract Load', 'City/Village', 'Installer Name', 'Added On', 'Days', 'No. of Pending Entries', 'Pending Entries', 'Reason RO Not Issued'];
-  const rows = [...S.incRows].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
-  const ws = XLSX.utils.aoa_to_sheet([H, ...rows.map((r, i) => { const v = r.v, m = incMissing(v); return [i + 1, clean(v.app), clean(v.div), sdnName(v), xnum(v.cons), clean(v.name), xnum(v.pv), xnum(v.ex), xnum(v.cl), clean(v.village), clean(v.installer), enteredTxt(r.createdAt), incDays(r), m.length, m.join(', '), clean(v.remark)]; })]);
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, styleSheet(ws, 'lt', { freezeX: 2, wrapCols: [5, 14, 15] }), 'Incomplete Files');
-  saveXlsx(wb, `Solar Incomplete Files ${fmtD(todaySerial())}.xlsx`);
 }
 
 /* ---------- Pending release ---------- */
@@ -912,7 +756,7 @@ function renderChargesPage() {
 }
 async function chargesFill() {
   const key = findApp($('#cApp').value); if (!key) return toast('Application not found.', 'bad');
-  const rec = S.mByKey.get(key) || S.incByKey.get(key), g = S.geda.get(key);
+  const rec = S.mByKey.get(key), g = S.geda.get(key);
   const val = k => { const x = rec ? rec.v[k] : ''; return x !== '' && x != null ? x : gedaVal(g, k); };
   $('#cApp').value = rec ? rec.v.app : g.__app;
   $('#cCL').value = numOr(val('cl')); $('#cPV').value = numOr(val('pv')); $('#cEX').value = numOr(val('ex'));
@@ -985,8 +829,6 @@ function init() {
   $('#btnCfgSave').onclick = () => { const url = $('#cfgUrl').value.trim(), key = $('#cfgKey').value.trim(); if (!url || !key) return; localStorage.setItem('geda.server', JSON.stringify({ url, key })); location.reload(); };
   $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) showPage(b.dataset.p); };
   document.addEventListener('click', e => {
-    const x = e.target.closest('[data-incxfer]'); if (x && isAdmin()) { transferInc(x.dataset.incxfer); return; }
-    const rm = e.target.closest('[data-incdel]'); if (rm && isAdmin()) { removeInc(rm.dataset.incdel); return; }
     const o = e.target.closest('[data-open]'); if (o && isAdmin()) { e.preventDefault(); openRO(o.dataset.open); return; }
     const w = e.target.closest('[data-roword]'); if (w && isAdmin()) { e.preventDefault(); pendWord(w.dataset.roword, w); return; }
     const d = e.target.closest('[data-div]'); if (d) { e.preventDefault(); App.go('ht' in d.dataset ? 'htp' : 'pend', 0, d.dataset.div); return; }
@@ -1022,8 +864,6 @@ function init() {
   $('#chgRows').addEventListener('click', e => { const k = e.target.dataset.use; if (k) { delete CUR.over[k]; updateCalc(); } });
   $('#f_rofmt').onchange = fmtHint; $('#f_roDate').addEventListener('change', fmtHint);
   $('#btnSaveOnly').onclick = () => saveRO(false); $('#btnSaveWord').onclick = () => saveRO(true); $('#btnWordOnly').onclick = wordOnly;
-  $('#btnTransfer').onclick = async () => { if (CUR && await saveInc()) transferInc(CUR.key); };
-  $('#btnIncXls').onclick = incExcel;
   // pending
   $('#pDiv').onchange = () => { localStorage.setItem('geda.pDiv', $('#pDiv').value); buildSdnFilter(); renderPend(); };
   $('#pSdn').onchange = () => { localStorage.setItem('geda.pSdn', $('#pSdn').value); renderPend(); };

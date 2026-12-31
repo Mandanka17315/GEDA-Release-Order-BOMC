@@ -30,7 +30,7 @@ function gv(g, h) { if (!g) return ''; const v = g[norm(h)]; return v == null ? 
 
 const S = {
   sb: null, mode: 'field', email: '', ready: false, loaded: false,
-  mRows: [], mByKey: new Map(), incRows: [], incByKey: new Map(), geda: new Map(), gList: [], sdn: new Map(), activity: []
+  mRows: [], mByKey: new Map(), geda: new Map(), gList: [], sdn: new Map(), activity: []
 };
 
 const isoRe = /^\d{4}-\d{2}-\d{2}$/;
@@ -50,15 +50,9 @@ function fromCell(k, v) {             // DB text -> JS value used by the screens
 function recFromDb(row) {
   const v = {};
   for (const k of ALLKEYS) v[k] = fromCell(k, row[dbCol(k)]);
-  return { key: appKey(row.app_no), v, updatedBy: row.updated_by || '', updatedAt: row.updated_at || '', enteredAt: row.entered_at || '', createdAt: row.created_at || '', portal: row.__portal || null };
+  return { key: appKey(row.app_no), v, updatedBy: row.updated_by || '', updatedAt: row.updated_at || '', enteredAt: row.entered_at || '', portal: row.__portal || null };
 }
 function setRows(recs) { S.mRows = recs; S.mByKey = new Map(recs.map(r => [r.key, r])); }
-/* Incomplete files (RO cannot be issued yet) are kept in the same table with bidir = 'Incomplete'. They are held apart from
-   S.mRows, so the dashboard, pendency lists, Master downloads and serial numbers never see them; the server's
-   pending_list / field_update work only on bidir = 'Pending', so field offices never see them either. */
-const INC_MARK = 'Incomplete';
-const isIncRow = r => clean(showVal(r.v.bidir)).toLowerCase() === 'incomplete';
-function setIncRows(recs) { S.incRows = recs; S.incByKey = new Map(recs.map(r => [r.key, r])); }
 
 const DB = {
   configured() {
@@ -93,9 +87,8 @@ const DB = {
   async login(email, password) { await this.check(await S.sb.auth.signInWithPassword({ email, password })); return this.session(); },
   async logout() { await S.sb.auth.signOut(); },
 
-  async loadMaster() { const rows = await this.pageAll('master', '*', ['sr', 'app_no']); const recs = rows.map(recFromDb); setRows(recs.filter(r => !isIncRow(r))); setIncRows(recs.filter(isIncRow)); },
+  async loadMaster() { const rows = await this.pageAll('master', '*', ['sr', 'app_no']); setRows(rows.map(recFromDb)); },
   async loadPending() {
-    setIncRows([]);
     const rows = await this.check(await S.sb.rpc('pending_list'));
     setRows(rows.map(r => { const rec = recFromDb({ ...r, bidir: 'Pending' }); rec.portal = { status: r.portal_status || '', d: parseDateLoose(r.portal_meter_date) }; return rec; }));
   },
@@ -125,8 +118,9 @@ const DB = {
   async freshRow(key) {
     const rows = await this.check(await S.sb.from('master').select('*').eq('app_key', key).limit(1));
     const rec = rows.length ? recFromDb(rows[0]) : null;
-    const put = (list, on) => { const i = list.findIndex(r => r.key === key), out = list.slice(); if (on) { if (i >= 0) out[i] = rec; else out.push(rec); } else if (i >= 0) out.splice(i, 1); return out; };
-    setRows(put(S.mRows, rec && !isIncRow(rec))); setIncRows(put(S.incRows, rec && isIncRow(rec)));
+    const out = S.mRows.slice(), i = out.findIndex(r => r.key === key);
+    if (rec) { if (i >= 0) out[i] = rec; else out.push(rec); } else if (i >= 0) out.splice(i, 1);
+    setRows(out);
     return rec;
   },
   async insertMaster(v) {
@@ -144,22 +138,6 @@ const DB = {
     const data = await this.check(await S.sb.from('master').update(row).eq('app_no', app_no).select('*'));
     if (!data.length) throw new Error('Row not found on server: ' + app_no);
     return recFromDb(data[0]);
-  },
-  /** changes an incomplete file; issue = true turns it into a normal RO / HT entry. Never touches a row that is already issued. */
-  async updateIncomplete(app_no, vals, issue = false) {
-    const row = { updated_by: 'Admin – ' + S.email };
-    for (const [k, v] of Object.entries(vals)) if (k !== 'app') row[dbCol(k)] = k === 'sr' ? (isNum(v) ? +v : null) : toCell(k, v);
-    if (issue) row.entered_at = new Date().toISOString();
-    const run = () => S.sb.from('master').update(row).eq('app_no', app_no).eq('bidir', INC_MARK).select('*');
-    let res = await run();
-    if (res.error && /entered_at/i.test(res.error.message || '')) { delete row.entered_at; res = await run(); }   // database not yet updated
-    const data = await this.check(res);
-    if (!data.length) throw new Error(app_no + ' is no longer in Incomplete Files. Click Refresh.');
-    return recFromDb(data[0]);
-  },
-  async deleteIncomplete(app_no) {
-    const data = await this.check(await S.sb.from('master').delete().eq('app_no', app_no).eq('bidir', INC_MARK).select('app_no'));
-    if (!data.length) throw new Error(app_no + ' is no longer in Incomplete Files. Click Refresh.');
   },
   async fieldUpdate(app_no, isoDate, reason, by) {
     await this.check(await S.sb.rpc('field_update', { p_app: app_no, p_meter_date: isoDate || null, p_reason: reason, p_by: by }));
