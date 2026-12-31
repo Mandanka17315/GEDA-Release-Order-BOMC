@@ -50,6 +50,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v5M7 7h10l-1.5 4h-7z"/><path d="M8.5 11 6 22M15.5 11 18 22M9.2 16h5.6"/></svg>
         <span class="lbl">HT Connection</span>
       </button>
+      <button data-p="inc" data-admin data-tip="Incomplete Files">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 11.5v3.5M12 18h.01"/></svg>
+        <span class="lbl">Incomplete Files</span><span class="badge" id="incBadge">0</span>
+      </button>
       <button data-p="pend" data-tip="Pending Release">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 1.9"/></svg>
         <span class="lbl">Pending Release</span><span class="badge" id="pendBadge">0</span>
@@ -99,7 +103,7 @@
     <div class="tiles" id="tiles"></div>
     <div class="card">
       <h3>Division-wise status</h3>
-      <table class="t" id="divTable"></table>
+      <div class="divwrap"><table class="t" id="divTable"></table></div>
     </div>
     <div class="card">
       <div class="row" style="margin-bottom:12px"><h3 style="margin:0">Recent updates</h3><span class="spacer"></span><span class="small muted">Entries by field offices and admins</span></div>
@@ -111,6 +115,7 @@
   <section class="page" id="p-ro">
     <div class="page-head"><h1 id="roPageTitle">Release Order</h1><p id="roPageSub">Fetch an application, fill in the details and generate the Word release order.</p></div>
     <div class="note info" id="htModeNote" style="display:none"><b>HT Connection</b> – enter the HT solar connection details and click <b>Save</b>. No Release Order is made. Saved entries appear in <b>HT Solar Pendency</b> until the release date is entered.</div>
+    <div class="note info" id="incModeNote" style="display:none">Fetch the application, fill in what is available and click <b>Save</b>. Entries still pending are marked in red. When all issues are cleared, use <b>Transfer to Release Order</b>.</div>
     <div class="card">
       <div class="row">
         <div style="position:relative;flex:1;min-width:260px">
@@ -124,14 +129,26 @@
       <div id="roMsg"></div>
     </div>
 
+    <div id="incList" style="display:none">
+      <div class="row" style="margin-bottom:12px"><span class="small muted" id="incCount"></span><span class="spacer"></span><button class="btn sec sm" id="btnIncXls">Download Incomplete Files Excel</button></div>
+      <div class="tablewrap inc-wrap"><table class="t" id="incTable"></table></div>
+    </div>
+
     <div id="roForm" style="display:none">
+      <div class="card" id="incReasonCard" style="display:none">
+        <h3>Why the Release Order cannot be issued</h3>
+        <label class="f">Reason / issue to be cleared<input id="f_incReason" maxlength="300" placeholder="e.g. Agreement not signed, name mismatch in light bill"></label>
+      </div>
       <div class="card">
         <div class="row" style="margin-bottom:14px">
           <h2 id="roTitle"></h2><span id="roState"></span><span class="spacer"></span>
+          <label class="chk" title="A consumer no. with fewer than 10 digits is taken as HT. Change it here if that is wrong.">Connection
+            <select id="f_ctype" style="width:auto"><option value="lt">LT</option><option value="ht">HT</option></select>
+          </label>
           <label class="chk">RO type
             <select id="f_rotype" style="width:auto"><option value="new">New installation</option><option value="add">Additional load</option></select>
           </label>
-          <label class="chk" title="Auto: ROs dated on/after the date set in Settings use the GERC DRES Regulation 2026 letter; older ROs keep the old letter">Letter format
+          <label class="chk" id="fmtWrap" title="Auto: ROs dated on/after the date set in Settings use the GERC DRES Regulation 2026 letter; older ROs keep the old letter">Letter format
             <select id="f_rofmt" style="width:auto"><option value="auto">Auto (by RO date)</option><option value="dres">DRES Regulation 2026</option><option value="old">Old – RE Policy 2025</option></select>
           </label>
           <span id="rofmtHint"></span>
@@ -210,7 +227,7 @@
         <div id="chgNote" class="small muted" style="margin-top:10px"></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="relCard">
         <h3 id="hRel">Meter release</h3>
         <div class="grid g4">
           <label class="f"><span id="bidirLbl">Bi-directional meter</span>
@@ -225,6 +242,7 @@
       <div class="card row noprint" style="position:sticky;bottom:12px;z-index:5;box-shadow:var(--sh-lg)">
         <span id="roSaveInfo" class="small muted"></span><span class="spacer"></span>
         <button class="btn sec" id="btnWordOnly">Download RO (Word) only</button>
+        <button class="btn sec" id="btnTransfer" style="display:none">Transfer to Release Order</button>
         <button class="btn sec" id="btnSaveOnly">Save</button>
         <button class="btn ok" id="btnSaveWord">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>

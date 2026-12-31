@@ -468,3 +468,23 @@ body.nav-hidden aside.sidebar{display:none}
 .rn-last{margin-top:auto;padding-top:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;word-break:break-all}
 @media(max-width:1280px){.rn-grid{grid-template-columns:220px minmax(0,1fr) 300px}}
 @media(max-width:1024px){.rn-grid{grid-template-columns:1fr}.rn-list{max-height:220px}.rn-frame{min-height:60vh}.rn-hits{max-height:none}}
+
+/* ---------- Incomplete Files ---------- */
+.inc-n{color:#b91c1c;font-weight:600;font-size:12.5px}
+.inc-miss{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.inc-miss span{font-size:11px;line-height:1.5;padding:1px 7px;border-radius:5px;background:var(--bad-bg);color:#991b1b;border:1px solid var(--bad-line)}
+.inc-act{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.inc-act .link{align-self:center;color:#b91c1c}
+@media(max-width:760px){.tablewrap.inc-wrap{overflow-x:auto}}
+
+/* ---------- number headings sit above their numbers (all tables) ---------- */
+table.t th.num{text-align:right}
+
+/* ---------- Dashboard: division-wise status ---------- */
+.divwrap{overflow-x:auto}
+#divTable{table-layout:fixed;min-width:820px}
+#divTable col.c-div{width:25%}
+#divTable th.num,#divTable td.num{text-align:center}
+#divTable td{vertical-align:middle}
+#divTable .ht0{border-left:1px solid var(--line)}
+#divTable tr.tot td{font-weight:600;background:var(--line-2);border-top:1px solid var(--line);border-bottom:0}

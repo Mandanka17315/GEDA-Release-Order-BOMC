@@ -41,7 +41,8 @@
   /* ---------- page heading follows the active tab ---------- */
   const TITLES = {
     ro: ['Release Order', 'Fetch an application, fill in the details and generate the Word release order.'],
-    ht: ['HT Connection', 'Record an HT solar connection. No Release Order is generated.']
+    ht: ['HT Connection', 'Record an HT solar connection. No Release Order is generated.'],
+    inc: ['Incomplete Files', 'Files whose Release Order cannot be issued yet. They are not counted in pendency.']
   };
   const t = q('#roPageTitle'), sub = q('#roPageSub');
   if (tabs && t && sub) new MutationObserver(() => {
