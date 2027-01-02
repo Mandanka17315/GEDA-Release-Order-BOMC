@@ -451,9 +451,22 @@ body.nav-hidden aside.sidebar{display:none}
 .rn-file .rn-ic{flex:none;font-size:9.5px;font-weight:650;padding:3px 5px;border-radius:5px;background:var(--bad-bg);color:#b91c1c}
 .rn-file.done .rn-ic{background:var(--ok-bg);color:#15803d}
 .rn-file .rn-fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rn-vhead{flex-wrap:nowrap;margin-bottom:10px}
+.rn-vhead{flex-wrap:nowrap;margin-bottom:10px;gap:8px}
+.rn-zoom{display:inline-flex;align-items:center;gap:4px}
+.rn-zoom select{height:30px;border:1px solid var(--line);border-radius:7px;padding:0 6px;background:#fff;font-size:12.5px}
+/* file list hidden: preview takes its place */
+#p-ren.rn-nolist .rn-grid{grid-template-columns:minmax(0,1fr) 320px}
+#p-ren.rn-nolist .rn-files{display:none}
+/* full screen: preview + search panel cover the whole window */
+body.rn-full{overflow:hidden}
+body.rn-full #p-ren .rn-grid{position:fixed;inset:0;z-index:60;background:var(--bg);padding:10px;gap:10px;grid-template-columns:minmax(0,1fr) 320px}
+body.rn-full #p-ren .rn-files{display:none}
+body.rn-full #p-ren .rn-grid .card{padding:12px}
+body.rn-full #p-ren .rn-frame{min-height:0;height:calc(100vh - 86px)}
+body.rn-full #p-ren .rn-hits{max-height:calc(100vh - 260px)}
+body.rn-full #rnList2{display:none}
 .rn-cur{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-weight:550}
-.rn-frame{position:relative;flex:1;min-height:calc(100vh - 300px);border:1px solid var(--line);border-radius:var(--r-sm);background:var(--line-2);overflow:hidden}
+.rn-frame{position:relative;flex:1;min-height:calc(100vh - 230px);border:1px solid var(--line);border-radius:var(--r-sm);background:var(--line-2);overflow:hidden}
 .rn-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .rn-frame #rnEmpty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
 .rn-hits{display:flex;flex-direction:column;gap:8px;margin-top:14px;overflow:auto;max-height:calc(100vh - 470px)}
@@ -467,7 +480,7 @@ body.nav-hidden aside.sidebar{display:none}
 .rn-new{font-size:11.5px;color:var(--ok);word-break:break-all}
 .rn-last{margin-top:auto;padding-top:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;word-break:break-all}
 @media(max-width:1280px){.rn-grid{grid-template-columns:220px minmax(0,1fr) 300px}}
-@media(max-width:1024px){.rn-grid{grid-template-columns:1fr}.rn-list{max-height:220px}.rn-frame{min-height:60vh}.rn-hits{max-height:none}}
+@media(max-width:1024px){.rn-grid,#p-ren.rn-nolist .rn-grid{grid-template-columns:1fr}.rn-vhead{flex-wrap:wrap}.rn-list{max-height:220px}.rn-frame{min-height:60vh}.rn-hits{max-height:none}}
 
 /* ---------- number headings sit above their numbers (all tables) ---------- */
 table.t th.num{text-align:right}

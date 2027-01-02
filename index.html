@@ -303,7 +303,16 @@
     <div class="rn-grid">
       <div class="card rn-files"><h3>Scanned PDFs</h3><div id="rnList" class="rn-list"></div></div>
       <div class="card rn-view">
-        <div class="row rn-vhead"><button class="btn sm sec" id="rnPrev" title="Previous file (Page Up)">‹</button><span id="rnCur" class="small rn-cur"></span><button class="btn sm sec" id="rnNext" title="Next file (Page Down)">›</button></div>
+        <div class="row rn-vhead">
+          <button class="btn sm sec" id="rnList2" title="Show or hide the file list">☰ Files</button>
+          <button class="btn sm sec" id="rnPrev" title="Previous file (Page Up)">‹</button><span id="rnCur" class="small rn-cur"></span><button class="btn sm sec" id="rnNext" title="Next file (Page Down)">›</button>
+          <span class="rn-zoom" title="Zoom">
+            <button class="btn sm sec" data-z="-" title="Zoom out">−</button>
+            <select id="rnZoom"><option value="fit">Fit width</option><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option><option value="200">200%</option><option value="250">250%</option><option value="300">300%</option></select>
+            <button class="btn sm sec" data-z="+" title="Zoom in">+</button>
+          </span>
+          <button class="btn sm sec" id="rnMax" title="Use the whole screen for the preview">⤢ Full screen</button>
+        </div>
         <div class="rn-frame"><div id="rnEmpty" class="muted small">The PDF preview shows here.</div><iframe id="rnFrame" title="PDF preview"></iframe></div>
       </div>
       <div class="card rn-side">

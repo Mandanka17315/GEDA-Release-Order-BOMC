@@ -76,16 +76,32 @@
   async function show(i) {
     R.idx = i; renderList();
     const it = R.files[i]; if (R.url) URL.revokeObjectURL(R.url);
-    if (!it) { R.url = ''; $('#rnFrame').removeAttribute('src'); $('#rnCur').textContent = ''; $('#rnEmpty').style.display = ''; return; }
+    if (!it) { R.url = ''; $('#rnFrame').replaceWith(Object.assign(document.createElement('iframe'), { id: 'rnFrame', title: 'PDF preview' })); $('#rnCur').textContent = ''; $('#rnEmpty').style.display = ''; return; }
     try {
       const f = await fileOf(it);
       R.url = URL.createObjectURL(new Blob([f], { type: 'application/pdf' }));
-      $('#rnFrame').src = R.url + '#view=FitH'; $('#rnEmpty').style.display = 'none';
+      setSrc(); $('#rnEmpty').style.display = 'none';
       $('#rnCur').textContent = it.name;
     } catch (e) { toast('Could not open ' + esc(it.name) + ': ' + esc(e.message), 'bad'); }
     const el = $(`#rnList [data-i="${i}"]`); if (el) el.scrollIntoView({ block: 'nearest' });
     $('#rnQ').value = ''; renderHits(); $('#rnQ').focus();
   }
+  const ZOOMS = ['fit', '100', '125', '150', '200', '250', '300'];
+  function setSrc() {
+    if (!R.url) return;
+    const z = $('#rnZoom').value;
+    // navpanes=0 hides the thumbnail strip so the page gets the full width.
+    // A new frame each time, so the built-in PDF viewer applies the new zoom.
+    const u = R.url + '#navpanes=0&' + (z === 'fit' ? 'view=FitH' : 'zoom=' + z);
+    const old = $('#rnFrame'), f = document.createElement('iframe');
+    f.id = 'rnFrame'; f.title = 'PDF preview'; f.src = u;
+    old.replaceWith(f);
+  }
+  function zoomStep(d) { const i = Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf($('#rnZoom').value) + d)); $('#rnZoom').value = ZOOMS[i]; zoomChanged(); }
+  function zoomChanged() { try { localStorage.setItem('geda.rn.zoom', $('#rnZoom').value); } catch (e) { } setSrc(); }
+  function setListOn(on) { $('#p-ren').classList.toggle('rn-nolist', !on); try { localStorage.setItem('geda.rn.list', on ? '1' : '0'); } catch (e) { } }
+  function setFull(on) { document.body.classList.toggle('rn-full', on); $('#rnMax').innerHTML = on ? '✕ Exit full screen' : '⤢ Full screen'; }
+
   function nextTodo(from) {
     for (let i = from + 1; i < R.files.length; i++) if (!isRenamed(R.files[i].name)) return show(i);
     for (let i = 0; i <= from && i < R.files.length; i++) if (!isRenamed(R.files[i].name)) return show(i);
@@ -177,5 +193,14 @@
     $('#rnPrev').onclick = () => R.idx > 0 && show(R.idx - 1);
     $('#rnNext').onclick = () => R.idx < R.files.length - 1 && show(R.idx + 1);
     $('#rnUndo').onclick = undo;
+    try { const z = localStorage.getItem('geda.rn.zoom'); if (z && ZOOMS.includes(z)) $('#rnZoom').value = z; } catch (e) { }
+    try { if (localStorage.getItem('geda.rn.list') === '0') setListOn(false); } catch (e) { }
+    $('#rnZoom').onchange = zoomChanged;
+    $$('.rn-zoom [data-z]').forEach(b => b.onclick = () => zoomStep(b.dataset.z === '+' ? 1 : -1));
+    $('#rnList2').onclick = () => setListOn($('#p-ren').classList.contains('rn-nolist'));
+    $('#rnMax').onclick = () => setFull(!document.body.classList.contains('rn-full'));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('rn-full')) setFull(false); });
+    // leave full screen when another tab is opened
+    const tabs = $('#tabs'); if (tabs) tabs.addEventListener('click', () => setFull(false));
   });
 })();
